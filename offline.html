@@ -4,111 +4,792 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="id-forge — a simple offline counter for phones, tablets and desktops.">
+  <meta name="theme-color" content="#f3f1ea">
+  <meta name="apple-mobile-web-app-title" content="ID Forge">
+  <meta name="description" content="ID Forge — offline cryptographic batch generator and timestamp decoder for UUID v4, UUID v7 (RFC 9562), ULID, NanoID, and API tokens.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="id-forge">
-  <meta property="og:description" content="id-forge — a simple offline counter for phones, tablets and desktops.">
-  <title>id-forge</title>
+  <meta property="og:title" content="ID Forge">
+  <meta property="og:description" content="Offline cryptographic batch generator and timestamp decoder for UUID v4, UUID v7 (RFC 9562), ULID, NanoID, and API tokens.">
+  <title>ID Forge</title>
+  <script>
+    (() => {
+      const supported = ['en','zh-TW','zh-CN','ja','ko','es','pt','fr','de','it','ru','tr','ar','hi','bn','id','vi','th'];
+      function match(tag) {
+        if (!tag) return '';
+        const parts = String(tag).toLowerCase().replace(/_/g, '-').split('-');
+        const base = parts[0];
+        if (base === 'zh') {
+          if (parts.includes('hant')) return 'zh-TW';
+          if (parts.includes('hans')) return 'zh-CN';
+          return parts.some(p => p === 'tw' || p === 'hk' || p === 'mo') ? 'zh-TW' : 'zh-CN';
+        }
+        return supported.includes(base) ? base : '';
+      }
+      let code = '';
+      try { code = match(new URLSearchParams(location.search).get('lang')); } catch {}
+      if (!code) { try { code = match(localStorage.getItem('id-forge.language')); } catch {} }
+      if (!code) {
+        try {
+          const primary = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          code = match(primary);
+        } catch {}
+      }
+      code = code || 'en';
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    })();
+  </script>
   <meta name="robots" content="noindex">
   <style>
-:root { --bg:#f5f3ec; --surface:#fffef9; --ink:#2c382f; --accent:#345747; --line:#e5e5dc; --radius:12px; --tap-min:44px; font: 100%/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink) }
-* { box-sizing:border-box }
-[hidden] { display: none !important; }
-/* Keep the backdrop full-bleed and the header below the upper blur. */
-:root { --top-gap: 40px }
+:root {
+  --bg: #f3f1ea;
+  --surface: #fffef9;
+  --surface-alt: #eeebe1;
+  --ink: #222924;
+  --muted: #59625c;
+  --accent: #2f4d43;
+  --accent-ink: #ffffff;
+  --line: #dddad0;
+  --line-strong: #c7c3b5;
+  --danger: #8c2d25;
+  --danger-bg: #fbeeea;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --radius: 14px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
 @supports (height: 1svh) {
-  :root { --top-gap: clamp(40px,6svh,72px) }
+  :root { --top-gap: clamp(40px, 5svh, 52px); }
 }
 @media (max-width: 600px) {
-  :root { --top-gap: 12px }
+  :root { --top-gap: 12px; }
 }
 @media (max-height: 500px) {
-  :root { --top-gap: 28px }
+  :root { --top-gap: 6px; }
 }
-body { margin:0; padding:calc(env(safe-area-inset-top,0px) + var(--top-gap)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); min-height:100vh; min-height:100dvh; display:grid; justify-items:center }
-main { width:min(100%,44rem); min-width:0; display:grid; grid-template-rows:auto 1fr auto auto; gap:clamp(10px,2vh,24px) }
-header,form,section { display:flex; gap:10px; align-items:center; justify-content:space-between }
-strong { overflow-wrap:anywhere }
-header small { margin-inline-end:auto; user-select:text; -webkit-user-select:text; pointer-events:auto; white-space:nowrap }
-button,select,#offline { min-width:44px; min-height:46px; font:inherit; border:0; border-radius:12px; background:#e5e5dc; color:inherit; padding:8px; cursor:pointer; touch-action:manipulation }
-select { max-width:35%; font-size:1rem }
-#language { min-width:min(7.4rem,100%); max-width:100%; white-space:nowrap }
-.lang-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:.75rem }
-.lang-row label { font-weight:600; flex:0 0 auto }
-.lang-row #language { flex:1 1 auto; min-width:min(7.4rem,100%); max-width:100% }
-button:active { filter:brightness(.88) }
-:focus-visible { outline:3px solid #246454; outline-offset:2px }
-output { place-self:center; font:500 clamp(2rem,14vmin,7rem)/1.2 system-ui; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; max-width:100% }
-section button { flex:1; font-size:2.5rem; min-height:clamp(64px,17vh,160px) }
-#add { background:#345747; color:white }
-dialog { color:inherit; width:min(92vw,28rem); max-height:86dvh; overflow:auto; border:0; border-radius:18px; background:#fffef9; padding:20px }
-dialog::backdrop { background:#262d294d }
-h2 { margin:0 }
-h3 { margin-bottom:.25rem }
-p { margin-top:.25rem }
-#share { display:block; width:100%; margin-top:.75rem; background:var(--line,#e5e5dc); overflow-wrap:anywhere }
-#offline { display:block; margin-top:1rem; text-align:center }
-footer { border-top:1px solid #d3d3c9; margin-top:1.5rem; padding-top:1rem; font-size:.92rem }
-.footer-links { display:flex; flex-direction:column; align-items:flex-start; gap:.25rem }
-.footer-links a { min-height:44px; display:inline-flex; align-items:center }
-footer a,summary { color:#345747; cursor:pointer }
-pre { white-space:pre-wrap; overflow-wrap:anywhere }
 
-#update[hidden] { display: none }
-#update { max-width:100%; padding:8px 12px; border-radius:10px; background:#e5e5dc; overflow-wrap:anywhere }
-#update:disabled { opacity:.6 }
-#updateStatus:not(:empty) { display:block; margin-block:6px; font-size:.94rem }
-#offline { overflow-wrap:anywhere }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
-/* Keep the release chooser inside Help. Allow long labels and large text. */
-#versions { margin-block:1rem; border-block:1px solid var(--line,#d3d3c9); overflow-wrap:anywhere }
-#versions summary { display:list-item; margin:0; padding-block:12px; min-height:46px; font-weight:600; cursor:pointer }
-#versions[open] { padding-bottom:10px }
-#versions p { margin:6px 0 12px; font-size:.94rem; line-height:1.5 }
-.current-version { font-weight:600 }
-#pastVersions { list-style:none; padding:0; margin:0 }
-#pastVersions li { display:flex; align-items:center; gap:6px; padding:8px 0; border-top:1px solid var(--line,#d3d3c9); flex-wrap:wrap }
-#pastVersions div { flex:1 0 6rem; font-weight:600; font-variant-numeric:tabular-nums }
-#pastVersions time { display:block; font-weight:400; font-size:.85rem; color:var(--soft,inherit) }
-#pastVersions a,#allVersions { display:flex; align-items:center; justify-content:center; font:inherit; color:inherit; background:var(--line,#e5e5dc); text-decoration:none; padding:8px 12px; border-radius:12px; min-width:48px; min-height:44px; text-align:center; touch-action:manipulation }
-#pastVersions span { display:flex; flex-wrap:wrap; gap:6px; flex:2 0 max-content; max-width:100% }
-#pastVersions a { flex:1 0 auto; min-width:4rem; max-width:100%; overflow-wrap:break-word }
-#allVersions { width:100%; margin-top:4px; cursor:pointer }
-#versions [hidden] { display:none }
-#versions :focus-visible { outline:2px solid currentColor; outline-offset:-2px }
-#pastVersions a:active { opacity:.72 }
-#toast { display:none; position:fixed; inset:max(14px,env(safe-area-inset-top,0px)) auto auto 50%; transform:translateX(-50%); margin:0; padding:10px 16px; border:0; border-radius:999px; background:var(--ink); color:var(--surface); font-size:.94rem; max-width:min(92vw,24rem); text-align:center; box-shadow:0 6px 20px #0003; pointer-events:none; opacity:0; transition:opacity .18s ease }
-#toast:popover-open, #toast.show { display:block; opacity:1 }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.app-shell {
+  width: min(100%, 74rem);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  max-height: 54px;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+#appTitle {
+  font-size: clamp(1.02rem, 2.2vw, 1.24rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.byline {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 440px) {
+  .brand-wrap { flex-direction: column; gap: 0; line-height: 1.18; }
+  #appTitle { font-size: 0.98rem; max-width: 100%; }
+  .byline { font-size: 0.72rem; }
+}
+
+.top-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+.noscript-banner {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.92rem;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(310px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  body {
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--top-gap));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .app-shell { gap: 6px; }
+  .topbar { min-height: 44px; max-height: 46px; }
+  .workspace { grid-template-columns: minmax(0, 1.2fr) minmax(270px, 1fr); gap: 10px; }
+  .panel { padding: 7px 10px; }
+  .result-panel, .control-panel { gap: 6px; }
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(34, 41, 36, 0.04);
+}
+
+@media (max-width: 600px) {
+  .panel { padding: 12px; }
+}
+
+button, select, input, textarea, #offline { font: inherit; color: inherit; }
+
+button, #offline {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+button:hover:not(:disabled) { border-color: var(--line-strong); }
+button:active:not(:disabled) { filter: brightness(0.93); }
+button:disabled { opacity: 0.46; cursor: not-allowed; }
+:focus-visible { outline: 2.5px solid #246454; outline-offset: 2px; }
+
+.icon-text-btn { padding: 8px 12px; font-size: 0.9rem; background: var(--surface); border-color: var(--line); }
+.full-w-btn { width: 100%; }
+.top-dialog-tools { margin-top: 0.75rem; }
+.help-btn { width: 44px; padding: 0; background: var(--surface); border-color: var(--line); font-size: 1.05rem; }
+
+/* Result Panel */
+.result-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+.five-seg {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 11px;
+}
+
+@media (max-width: 410px) {
+  .five-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.seg-btn {
+  min-height: 44px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  font-size: 0.79rem;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seg-btn[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summary-meta {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.entropy-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e4ede8;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ids-board {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  background: #f9f7f2;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 214px;
+  max-height: 418px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  align-content: start;
+}
+
+.ids-board.is-empty {
+  min-height: 64px;
+  max-height: 88px;
+  align-content: center;
+}
+
+@media (max-width: 600px) {
+  .ids-board { min-height: 168px; max-height: 304px; padding: 8px; gap: 6px; }
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .ids-board { min-height: 86px; max-height: 118px; padding: 6px; gap: 5px; }
+}
+
+.board-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.id-row {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 5px 8px 5px 11px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+[dir="rtl"] .id-row {
+  padding: 5px 11px 5px 8px;
+}
+
+.id-code {
+  font-family: var(--mono);
+  font-size: 0.87rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.copy-one-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.manual-copy-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.manual-copy-box label { font-size: 0.82rem; color: var(--danger); font-weight: 600; }
+
+.validation-msg {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid #e5bcb6;
+  color: var(--danger);
+  font-size: 0.87rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.primary-actions { display: flex; gap: 8px; }
+.primary-btn {
+  flex: 1 1 auto;
+  min-height: 50px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.03rem;
+  border-radius: 12px;
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .primary-btn { min-height: 44px; }
+}
+
+.key-hint {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+@media (hover: none), (max-width: 720px) { .key-hint { display: none; } }
+
+.utility-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.secondary-btn { background: var(--surface-alt); border-color: var(--line); font-size: 0.92rem; }
+
+/* Control Panel (R170 strictly enforced) */
+.control-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.block-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.border-top { border-top: 1px solid var(--line); padding-top: 9px; }
+
+.dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 440px) {
+  .dual-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.field label, .toggle-row label { font-size: 0.82rem; font-weight: 650; }
+
+.stepper-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+  align-items: center;
+}
+
+.step-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.08rem;
+  background: var(--surface-alt);
+  border-color: var(--line);
+}
+
+input[type="text"], textarea, select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#countInput, #nanoLenInput, #tokenBytesInput {
+  text-align: center;
+  font-weight: 700;
+}
+
+#prefixInput, #customAlphabetInput, #inspectInput {
+  font-family: var(--mono);
+  font-size: 0.86rem;
+}
+
+input[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: #fff9f8;
+}
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.switch-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 48px;
+  height: 44px;
+  min-width: 48px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.switch-input::before {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #d3d1c5;
+  border: 1px solid #bdbbaee6;
+  transition: background-color 0.15s ease;
+}
+.switch-input::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fffef9;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translateY(-50%);
+  transition: transform 0.15s ease;
+}
+.switch-input:checked::before { background: var(--accent); border-color: var(--accent); }
+.switch-input:checked::after { transform: translate(20px, -50%); }
+[dir="rtl"] .switch-input::after { left: auto; right: 5px; }
+[dir="rtl"] .switch-input:checked::after { transform: translate(-20px, -50%); }
+
+/* Inspector Card */
+.inspector-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+
+.inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-heading {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mini-chip {
+  min-height: 44px;
+  padding: 5px 10px;
+  font-size: 0.77rem;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+
+.inspect-result {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #f9f7f2;
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.inspect-result strong {
+  color: var(--accent);
+}
+
+/* Help Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 29rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(34, 41, 36, 0.42); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+dialog h3 { margin: 1rem 0 0.25rem; font-size: 0.98rem; }
+dialog p { margin-top: 0.3rem; font-size: 0.92rem; line-height: 1.5; }
+.guide-intro { color: var(--muted); margin-top: 0.75rem; }
+
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 0.75rem; }
+.lang-row label { font-weight: 600; flex: 0 0 auto; }
+.lang-row #language { flex: 1 1 auto; min-width: min(7.4rem, 100%); max-width: 65%; white-space: nowrap; min-height: 44px; }
+
+#offline { display: flex; width: 100%; margin-top: 0.85rem; text-align: center; text-decoration: none; overflow-wrap: anywhere; border-color: var(--line); }
+footer { border-top: 1px solid var(--line); margin-top: 1.35rem; padding-top: 1rem; font-size: 0.9rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.footer-links a, .footer-links summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; }
+
+#update[hidden] { display: none; }
+#update { width: 100%; margin-top: 0.75rem; padding: 8px 12px; border-radius: 10px; background: var(--surface-alt); overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; color: var(--accent); cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center; font: inherit; color: inherit;
+  background: var(--surface-alt); text-decoration: none; padding: 8px 12px; border-radius: 11px;
+  min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+#toast {
+  display: none;
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top, 0px)) auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#toast:popover-open, #toast.show { display: block; opacity: 1; }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 </style>
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">id-forge</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <strong id="appTitle" data-text="appName">ID Forge</strong>
+        <span class="byline" dir="ltr"><small id="version"></small> · by TaiOne</span>
+      </div>
+      <div class="top-actions">
+        <button id="help" type="button" class="help-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <noscript>
+      <p class="noscript-banner">JavaScript is required to generate cryptographic identifiers locally in your browser.</p>
+    </noscript>
+
+    <div class="workspace">
+      <section class="panel result-panel" aria-labelledby="batchSummary">
+        <div id="idKindGroup" class="five-seg" role="radiogroup" aria-label="Identifier format">
+          <button id="kindUuid4Btn" type="button" role="radio" aria-checked="true" class="seg-btn" data-kind="uuidv4" dir="ltr">UUID v4</button>
+          <button id="kindUuid7Btn" type="button" role="radio" aria-checked="false" class="seg-btn" data-kind="uuidv7" dir="ltr">UUID v7</button>
+          <button id="kindUlidBtn" type="button" role="radio" aria-checked="false" class="seg-btn" data-kind="ulid" dir="ltr">ULID</button>
+          <button id="kindNanoBtn" type="button" role="radio" aria-checked="false" class="seg-btn" data-kind="nanoid" dir="ltr">NanoID</button>
+          <button id="kindTokenBtn" type="button" role="radio" aria-checked="false" class="seg-btn" data-kind="token" data-text="kindToken">Token</button>
+        </div>
+
+        <div class="status-bar">
+          <span id="batchSummary" class="summary-meta">—</span>
+          <span id="entropyBadge" class="entropy-pill" dir="ltr">—</span>
+        </div>
+
+        <ol id="idsBoard" class="ids-board" aria-live="polite"></ol>
+
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <label for="manualCopyArea" data-text="manualCopyHint">Select and copy manually:</label>
+          <textarea id="manualCopyArea" rows="3" readonly></textarea>
+        </div>
+
+        <p id="validationMsg" class="validation-msg" role="alert" hidden></p>
+
+        <div class="primary-actions">
+          <button id="forgeBtn" type="button" class="primary-btn">
+            <span data-text="forgeNow">Generate batch</span>
+            <kbd class="key-hint" dir="ltr">Space</kbd>
+          </button>
+        </div>
+
+        <div class="utility-actions">
+          <button id="copyAllBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <rect x="7" y="7" width="9.5" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M4.5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"/>
+            </svg>
+            <span data-text="copyAll">Copy all</span>
+          </button>
+          <button id="exportCsvBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="M10 3.5v8.5m0 0l-3.2-3.2M10 12l3.2-3.2M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-text="exportCsv">CSV</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel control-panel" id="settingsPanel" aria-label="Generator settings">
+        <div class="dual-grid">
+          <div class="field">
+            <label for="countInput" data-text="countLabel">Batch size</label>
+            <div class="stepper-row">
+              <button id="countDec" type="button" class="step-btn" aria-label="−" dir="ltr">−</button>
+              <input id="countInput" type="text" inputmode="numeric" value="5" dir="ltr" autocomplete="off">
+              <button id="countInc" type="button" class="step-btn" aria-label="+" dir="ltr">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="prefixInput" data-text="prefixLabel">Prefix (optional)</label>
+            <input id="prefixInput" type="text" dir="ltr" placeholder="usr_" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+
+        <div id="uuidOptionsBox" class="block-group border-top">
+          <div class="toggle-row">
+            <label for="hyphensToggle" data-text="hyphensLabel">Standard hyphens (8-4-4-4-12)</label>
+            <input id="hyphensToggle" type="checkbox" class="switch-input" checked>
+          </div>
+          <div class="toggle-row">
+            <label for="uppercaseToggle" data-text="uppercaseLabel">Uppercase letters</label>
+            <input id="uppercaseToggle" type="checkbox" class="switch-input">
+          </div>
+        </div>
+
+        <div id="nanoOptionsBox" class="block-group border-top" hidden>
+          <div class="dual-grid">
+            <div class="field">
+              <label for="nanoLenInput" data-text="nanoLenLabel">Length (4–64)</label>
+              <input id="nanoLenInput" type="text" inputmode="numeric" value="21" dir="ltr" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="alphabetSelect" data-text="alphabetLabel">Alphabet</label>
+              <select id="alphabetSelect">
+                <option value="urlsafe" data-text="alphaUrlSafe">URL-safe (64 chars)</option>
+                <option value="alnum" data-text="alphaAlnum">Alphanumeric (62 chars)</option>
+                <option value="nolookalike" data-text="alphaSafe">No-lookalike (56 chars)</option>
+                <option value="hex" data-text="alphaHex">Hexadecimal (16 chars)</option>
+                <option value="custom" data-text="alphaCustom">Custom alphabet…</option>
+              </select>
+            </div>
+          </div>
+          <div id="customAlphabetField" class="field" hidden>
+            <label for="customAlphabetInput" data-text="customAlphabetLabel">Custom characters (2–128 unique)</label>
+            <input id="customAlphabetInput" type="text" value="ABCDEFGHJKLMNPQRSTUVWXYZ23456789" dir="ltr" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+
+        <div id="tokenOptionsBox" class="block-group border-top" hidden>
+          <div class="dual-grid">
+            <div class="field">
+              <label for="tokenBytesInput" data-text="tokenBytesLabel">Entropy bytes (8–64)</label>
+              <input id="tokenBytesInput" type="text" inputmode="numeric" value="32" dir="ltr" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="tokenEncodingSelect" data-text="tokenEncodingLabel">Encoding</label>
+              <select id="tokenEncodingSelect" dir="ltr">
+                <option value="hex">Hex (64)</option>
+                <option value="base64url">Base64url (43)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-card border-top">
+          <div class="inspector-head">
+            <span class="group-heading" data-text="inspectorTitle">UUID v7 / ULID Timestamp Inspector</span>
+            <button id="inspectFirstBtn" type="button" class="mini-chip" data-text="inspectFirstBtn">Inspect #1</button>
+          </div>
+          <div class="field">
+            <input id="inspectInput" type="text" dir="ltr" spellcheck="false" autocomplete="off" aria-label="Paste UUID or ULID to inspect">
+          </div>
+          <div id="inspectResultBox" class="inspect-result" aria-live="polite">—</div>
+        </div>
+      </section>
+    </div>
   </main>
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <div class="top-dialog-tools">
+      <button id="share" type="button" class="icon-text-btn full-w-btn" data-role="share" aria-label="Share">
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" focusable="false">
+          <path d="M13 4.5a2.2 2.2 0 1 0 0 .01M5.5 10a2.2 2.2 0 1 0 0 .01M13 15.5a2.2 2.2 0 1 0 0 .01M7.4 8.9l3.8-2.2M7.4 11.1l3.8 2.2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+        </svg>
+        <span data-text="share">Share</span>
+      </button>
+    </div>
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+    <p class="guide-intro" data-text="guideIntro">Forges cryptographic UUID v4, monotonic UUID v7 (RFC 9562), ULID, NanoID, and Hex/Base64url secrets locally via Web Crypto with zero network transmission and an offline timestamp decoder.</p>
     <p data-text="fixedVersion"></p>
     <footer>
       <p data-text="author"></p>
@@ -181,7 +862,58 @@ const messages = {
     "checking": "Checking…",
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
-    "updateFailed": "Update failed. Try again when online."
+    "updateFailed": "Update failed. Try again when online.",
+    "appName": "ID Forge",
+    "shortName": "ID Forge",
+    "guideIntro": "Forges cryptographic UUID v4, monotonic UUID v7 (RFC 9562), ULID, NanoID, and Hex/Base64url secrets locally via Web Crypto with zero network transmission and an offline timestamp decoder.",
+    "formatGroupAria": "Identifier format",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits}-bit entropy",
+    "manualCopyHint": "Select and copy manually:",
+    "forgeNow": "Generate batch",
+    "copyAll": "Copy all",
+    "exportCsv": "CSV",
+    "copySingleAria": "Copy ID",
+    "settingsAria": "Generator settings",
+    "countLabel": "Batch size",
+    "decCountAria": "Decrease batch size",
+    "incCountAria": "Increase batch size",
+    "prefixLabel": "Prefix (optional)",
+    "hyphensLabel": "Standard hyphens (8-4-4-4-12)",
+    "uppercaseLabel": "Uppercase letters",
+    "nanoLenLabel": "Length (4–64)",
+    "alphabetLabel": "Alphabet",
+    "alphaUrlSafe": "URL-safe (64 chars)",
+    "alphaAlnum": "Alphanumeric (62 chars)",
+    "alphaSafe": "No-lookalike (56 chars)",
+    "alphaHex": "Hexadecimal (16 chars)",
+    "alphaCustom": "Custom alphabet…",
+    "customAlphabetLabel": "Custom characters (2–128 unique)",
+    "tokenBytesLabel": "Entropy bytes (8–64)",
+    "tokenEncodingLabel": "Encoding",
+    "inspectorTitle": "UUID v7 / ULID Timestamp Inspector",
+    "inspectFirstBtn": "Inspect #1",
+    "inspectPlaceholder": "Paste UUID v7 or ULID…",
+    "inspectEmptyHint": "Paste a UUID v7 or ULID above to decode its UTC creation timestamp.",
+    "inspectUnrecognized": "Not a standard 128-bit UUID or 26-char Crockford ULID.",
+    "inspectFormatLabel": "Detected",
+    "inspectTimestampLabel": "UTC time",
+    "inspectNoTimestamp": "Pure random identifier (no embedded timestamp).",
+    "copiedToast": "Batch copied.",
+    "copiedOneToast": "ID copied.",
+    "copyFailedToast": "Auto-copy unavailable. Copy the selected text below.",
+    "exportedCsvToast": "CSV downloaded.",
+    "csvNo": "No",
+    "csvFormat": "Format",
+    "csvIdentifier": "Identifier",
+    "errBadCount": "Batch size must be 1–{max}.",
+    "errPrefixLen": "Prefix supports up to {max} ASCII characters.",
+    "errPrefixChars": "Prefix must use printable ASCII without spaces.",
+    "errNanoLen": "NanoID length must be 4–64.",
+    "errCustomAlphabet": "Enter 2–128 distinct non-whitespace characters.",
+    "errTokenBytes": "Token entropy must be 8–64 bytes.",
+    "errNoCrypto": "Web Crypto API is unavailable in this browser."
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -217,7 +949,58 @@ const messages = {
     "checking": "檢查中…",
     "latest": "已是最新版。",
     "updated": "新版已下載，下次開啟時生效。",
-    "updateFailed": "更新失敗，請確認連線後再試。"
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appName": "識別碼鍛造所",
+    "shortName": "識別碼鍛造",
+    "guideIntro": "於瀏覽器本機以 Web Crypto 離線鍛造密碼學等級 UUID v4、單調可排序 UUID v7（RFC 9562）、ULID、NanoID 與 API Token，零金鑰外傳並內建時間戳解析器。",
+    "formatGroupAria": "識別碼格式",
+    "kindToken": "密鑰 Token",
+    "summaryForged": "已產生 {n} 筆 {format}",
+    "entropyPill": "{bits}-bit 隨機熵",
+    "manualCopyHint": "請直接複製下方已選取文字：",
+    "forgeNow": "重新產生批次",
+    "copyAll": "複製全部",
+    "exportCsv": "下載 CSV",
+    "copySingleAria": "複製此筆識別碼",
+    "settingsAria": "識別碼參數設定",
+    "countLabel": "批次筆數",
+    "decCountAria": "減少筆數",
+    "incCountAria": "增加筆數",
+    "prefixLabel": "自訂前綴（選填）",
+    "hyphensLabel": "保留標準連字號（8-4-4-4-12）",
+    "uppercaseLabel": "轉為大寫字母",
+    "nanoLenLabel": "字串長度（4–64）",
+    "alphabetLabel": "字元集",
+    "alphaUrlSafe": "URL 安全字元（64 字）",
+    "alphaAlnum": "純英數字元（62 字）",
+    "alphaSafe": "去易混淆字元（56 字）",
+    "alphaHex": "十六進位（16 字）",
+    "alphaCustom": "自訂字元集…",
+    "customAlphabetLabel": "自訂不重複字元（2–128 字）",
+    "tokenBytesLabel": "隨機位元組（8–64 Bytes）",
+    "tokenEncodingLabel": "編碼格式",
+    "inspectorTitle": "UUID v7 / ULID 時間戳解析器",
+    "inspectFirstBtn": "帶入第 1 筆",
+    "inspectPlaceholder": "貼上 UUID v7 或 ULID 反查建立時間…",
+    "inspectEmptyHint": "貼上任意 UUID 或 ULID 即可離線解碼版本與內嵌 UTC 時間戳。",
+    "inspectUnrecognized": "非標準 128-bit UUID 或 26 碼 Crockford ULID 格式。",
+    "inspectFormatLabel": "識別格式",
+    "inspectTimestampLabel": "UTC 時間",
+    "inspectNoTimestamp": "純隨機識別碼（無內嵌建立時間戳）。",
+    "copiedToast": "已複製整批識別碼。",
+    "copiedOneToast": "已複製單筆識別碼。",
+    "copyFailedToast": "無法自動複製，請手動複製下方選取文字。",
+    "exportedCsvToast": "已下載 CSV 識別碼表。",
+    "csvNo": "序號",
+    "csvFormat": "格式",
+    "csvIdentifier": "識別碼",
+    "errBadCount": "批次筆數須介於 1～{max}。",
+    "errPrefixLen": "前綴最多支援 {max} 個 ASCII 字元。",
+    "errPrefixChars": "前綴請使用不含空白的可見 ASCII 字元。",
+    "errNanoLen": "NanoID 長度須介於 4～64。",
+    "errCustomAlphabet": "請輸入 2～128 個不含空白的相異字元。",
+    "errTokenBytes": "Token 位元組數須介於 8～64。",
+    "errNoCrypto": "此瀏覽器不支援 Web Crypto 安全亂數。"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -253,7 +1036,58 @@ const messages = {
     "checking": "检查中…",
     "latest": "已是最新版。",
     "updated": "新版已下载，下次打开时生效。",
-    "updateFailed": "更新失败，请检查网络后重试。"
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appName": "识别码锻造所",
+    "shortName": "识别码锻造",
+    "guideIntro": "在浏览器本地通过 Web Crypto 离线生成密码学级 UUID v4、单调排序 UUID v7（RFC 9562）、ULID、NanoID 与 API Token，零数据外传并内置时间戳解析器。",
+    "formatGroupAria": "识别码格式",
+    "kindToken": "密钥 Token",
+    "summaryForged": "已生成 {n} 条 {format}",
+    "entropyPill": "{bits}-bit 随机熵",
+    "manualCopyHint": "请直接复制下方已选中文本：",
+    "forgeNow": "重新生成批次",
+    "copyAll": "复制全部",
+    "exportCsv": "下载 CSV",
+    "copySingleAria": "复制该条识别码",
+    "settingsAria": "识别码参数设置",
+    "countLabel": "批次数量",
+    "decCountAria": "减少数量",
+    "incCountAria": "增加数量",
+    "prefixLabel": "自定义前缀（选填）",
+    "hyphensLabel": "保留标准连字符（8-4-4-4-12）",
+    "uppercaseLabel": "转为大写字母",
+    "nanoLenLabel": "字符串长度（4–64）",
+    "alphabetLabel": "字符集",
+    "alphaUrlSafe": "URL 安全字符（64 字）",
+    "alphaAlnum": "纯字母数字（62 字）",
+    "alphaSafe": "去易混淆字符（56 字）",
+    "alphaHex": "十六进制（16 字）",
+    "alphaCustom": "自定义字符集…",
+    "customAlphabetLabel": "自定义不重复字符（2–128 字）",
+    "tokenBytesLabel": "随机字节数（8–64 Bytes）",
+    "tokenEncodingLabel": "编码格式",
+    "inspectorTitle": "UUID v7 / ULID 时间戳解析器",
+    "inspectFirstBtn": "带入第 1 条",
+    "inspectPlaceholder": "粘贴 UUID v7 或 ULID 解析创建时间…",
+    "inspectEmptyHint": "粘贴任意 UUID 或 ULID 即可离线解码版本与内嵌 UTC 时间戳。",
+    "inspectUnrecognized": "非标准 128-bit UUID 或 26 位 Crockford ULID 格式。",
+    "inspectFormatLabel": "识别格式",
+    "inspectTimestampLabel": "UTC 时间",
+    "inspectNoTimestamp": "纯随机识别码（无内嵌时间戳）。",
+    "copiedToast": "已复制整批识别码。",
+    "copiedOneToast": "已复制单条识别码。",
+    "copyFailedToast": "无法自动复制，请手动复制下方文字。",
+    "exportedCsvToast": "已下载 CSV 识别码表。",
+    "csvNo": "序号",
+    "csvFormat": "格式",
+    "csvIdentifier": "识别码",
+    "errBadCount": "批次数量须在 1～{max} 之间。",
+    "errPrefixLen": "前缀最多支持 {max} 个 ASCII 字符。",
+    "errPrefixChars": "前缀请使用不含空格的可见 ASCII 字符。",
+    "errNanoLen": "NanoID 长度须在 4～64 之间。",
+    "errCustomAlphabet": "请输入 2～128 个不含空格的不同字符。",
+    "errTokenBytes": "Token 字节数须在 8～64 之间。",
+    "errNoCrypto": "当前浏览器不支持 Web Crypto 安全随机数。"
   },
   "ja": {
     "name": "日本語",
@@ -289,7 +1123,58 @@ const messages = {
     "checking": "確認中…",
     "latest": "最新のバージョンです。",
     "updated": "次回起動時に新しいバージョンが適用されます。",
-    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appName": "ID・トークン生成",
+    "shortName": "ID生成",
+    "guideIntro": "Web Crypto により UUID v4、単調増加 UUID v7（RFC 9562）、ULID、NanoID、APIトークンをローカルで一括生成。オフラインタイムスタンプ解析器付き。",
+    "formatGroupAria": "識別子フォーマット",
+    "kindToken": "トークン",
+    "summaryForged": "{format} × {n} 件",
+    "entropyPill": "{bits}-bit エントロピー",
+    "manualCopyHint": "以下の選択テキストをコピーしてください：",
+    "forgeNow": "一括生成",
+    "copyAll": "すべてコピー",
+    "exportCsv": "CSV",
+    "copySingleAria": "このIDをコピー",
+    "settingsAria": "生成パラメータ設定",
+    "countLabel": "生成件数",
+    "decCountAria": "件数を減らす",
+    "incCountAria": "件数を増やす",
+    "prefixLabel": "プレフィックス（任意）",
+    "hyphensLabel": "ハイフン区切り（8-4-4-4-12）",
+    "uppercaseLabel": "大文字にする",
+    "nanoLenLabel": "文字数（4–64）",
+    "alphabetLabel": "文字セット",
+    "alphaUrlSafe": "URLセーフ（64文字）",
+    "alphaAlnum": "英数字のみ（62文字）",
+    "alphaSafe": "紛らわしい文字を除外（56文字）",
+    "alphaHex": "16進数（16文字）",
+    "alphaCustom": "カスタム文字セット…",
+    "customAlphabetLabel": "カスタム文字（2–128種）",
+    "tokenBytesLabel": "バイト長（8–64 Bytes）",
+    "tokenEncodingLabel": "エンコード",
+    "inspectorTitle": "UUID v7 / ULID タイムスタンプ解析",
+    "inspectFirstBtn": "#1 を解析",
+    "inspectPlaceholder": "UUID v7 または ULID を貼り付け…",
+    "inspectEmptyHint": "UUID または ULID を入力するとバージョンと UTC 日時を解析します。",
+    "inspectUnrecognized": "標準的な UUID または 26 文字の ULID ではありません。",
+    "inspectFormatLabel": "形式",
+    "inspectTimestampLabel": "UTC 日時",
+    "inspectNoTimestamp": "純粋ランダムID（埋め込みタイムスタンプなし）。",
+    "copiedToast": "一括コピーしました。",
+    "copiedOneToast": "ID をコピーしました。",
+    "copyFailedToast": "下のテキストを手動でコピーしてください。",
+    "exportedCsvToast": "CSV をダウンロードしました。",
+    "csvNo": "番号",
+    "csvFormat": "形式",
+    "csvIdentifier": "識別子",
+    "errBadCount": "件数は 1〜{max} で指定してください。",
+    "errPrefixLen": "プレフィックスは最大 {max} 文字です。",
+    "errPrefixChars": "プレフィックスは空白なしの半角 ASCII 文字にしてください。",
+    "errNanoLen": "NanoID の長さは 4〜64 にしてください。",
+    "errCustomAlphabet": "空白を除き 2〜128 種類の文字を入力してください。",
+    "errTokenBytes": "バイト長は 8〜64 にしてください。",
+    "errNoCrypto": "このブラウザは Web Crypto API に対応していません。"
   },
   "ko": {
     "name": "한국어",
@@ -325,7 +1210,58 @@ const messages = {
     "checking": "확인 중…",
     "latest": "최신 버전입니다.",
     "updated": "새 버전은 다음에 열 때 적용됩니다.",
-    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appName": "식별자·토큰 생성기",
+    "shortName": "ID 생성기",
+    "guideIntro": "Web Crypto로 UUID v4, 단조 정렬 UUID v7(RFC 9562), ULID, NanoID 및 API 토큰을 브라우저 로컬에서 일괄 생성하고 타임스탬프를 오프라인 해독합니다.",
+    "formatGroupAria": "식별자 형식",
+    "kindToken": "토큰",
+    "summaryForged": "{format} × {n}개",
+    "entropyPill": "{bits}-bit 엔트로피",
+    "manualCopyHint": "아래 선택된 텍스트를 복사하세요:",
+    "forgeNow": "일괄 새로 생성",
+    "copyAll": "전체 복사",
+    "exportCsv": "CSV",
+    "copySingleAria": "이 ID 복사",
+    "settingsAria": "생성기 설정",
+    "countLabel": "생성 개수",
+    "decCountAria": "개수 줄이기",
+    "incCountAria": "개수 늘리기",
+    "prefixLabel": "접두사 (선택)",
+    "hyphensLabel": "표준 하이픈 포함 (8-4-4-4-12)",
+    "uppercaseLabel": "대문자 변환",
+    "nanoLenLabel": "길이 (4–64)",
+    "alphabetLabel": "문자 집합",
+    "alphaUrlSafe": "URL 안전 문자 (64자)",
+    "alphaAlnum": "영숫자 전용 (62자)",
+    "alphaSafe": "혼동 문자 제외 (56자)",
+    "alphaHex": "16진수 (16자)",
+    "alphaCustom": "사용자 지정…",
+    "customAlphabetLabel": "고유 문자 입력 (2–128자)",
+    "tokenBytesLabel": "엔트로피 바이트 (8–64)",
+    "tokenEncodingLabel": "인코딩",
+    "inspectorTitle": "UUID v7 / ULID 타임스탬프 해석기",
+    "inspectFirstBtn": "#1 불러오기",
+    "inspectPlaceholder": "UUID v7 또는 ULID 붙여넣기…",
+    "inspectEmptyHint": "UUID v7 또는 ULID를 붙여넣으면 내장된 UTC 생성 시각을 해독합니다.",
+    "inspectUnrecognized": "표준 128비트 UUID 또는 26자 ULID 형식이 아닙니다.",
+    "inspectFormatLabel": "감지 형식",
+    "inspectTimestampLabel": "UTC 시각",
+    "inspectNoTimestamp": "순수 랜덤 식별자 (내장 타임스탬프 없음).",
+    "copiedToast": "일괄 복사했습니다.",
+    "copiedOneToast": "ID를 복사했습니다.",
+    "copyFailedToast": "아래 텍스트를 직접 복사하세요.",
+    "exportedCsvToast": "CSV 파일을 저장했습니다.",
+    "csvNo": "번호",
+    "csvFormat": "형식",
+    "csvIdentifier": "식별자",
+    "errBadCount": "생성 개수는 1~{max} 사이여야 합니다.",
+    "errPrefixLen": "접두사는 최대 {max}자까지 가능합니다.",
+    "errPrefixChars": "접두사는 공백 없는 영문 ASCII 문자여야 합니다.",
+    "errNanoLen": "NanoID 길이는 4~64 사이여야 합니다.",
+    "errCustomAlphabet": "공백을 제외한 고유 문자 2~128개를 입력하세요.",
+    "errTokenBytes": "토큰 바이트는 8~64 사이여야 합니다.",
+    "errNoCrypto": "브라우저가 Web Crypto API를 지원하지 않습니다."
   },
   "es": {
     "name": "Español",
@@ -361,7 +1297,58 @@ const messages = {
     "checking": "Buscando…",
     "latest": "Ya tienes la última versión.",
     "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
-    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appName": "Forja de ID",
+    "shortName": "Forja ID",
+    "guideIntro": "Genera lotes de UUID v4, UUID v7 monotónico (RFC 9562), ULID, NanoID y tokens localmente mediante Web Crypto con inspector offline de marca de tiempo.",
+    "formatGroupAria": "Formato de identificador",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits} bits entropía",
+    "manualCopyHint": "Selecciona y copia manualmente:",
+    "forgeNow": "Generar lote",
+    "copyAll": "Copiar todo",
+    "exportCsv": "CSV",
+    "copySingleAria": "Copiar ID",
+    "settingsAria": "Ajustes del generador",
+    "countLabel": "Cantidad",
+    "decCountAria": "Reducir cantidad",
+    "incCountAria": "Aumentar cantidad",
+    "prefixLabel": "Prefijo (opcional)",
+    "hyphensLabel": "Guiones estándar (8-4-4-4-12)",
+    "uppercaseLabel": "Mayúsculas",
+    "nanoLenLabel": "Longitud (4–64)",
+    "alphabetLabel": "Alfabeto",
+    "alphaUrlSafe": "URL seguro (64 car.)",
+    "alphaAlnum": "Alfanumérico (62 car.)",
+    "alphaSafe": "Sin ambiguos (56 car.)",
+    "alphaHex": "Hexadecimal (16 car.)",
+    "alphaCustom": "Personalizado…",
+    "customAlphabetLabel": "Caracteres únicos (2–128)",
+    "tokenBytesLabel": "Bytes de entropía (8–64)",
+    "tokenEncodingLabel": "Codificación",
+    "inspectorTitle": "Inspector de tiempo UUID v7 / ULID",
+    "inspectFirstBtn": "Inspeccionar #1",
+    "inspectPlaceholder": "Pega un UUID v7 o ULID…",
+    "inspectEmptyHint": "Pega un UUID v7 o ULID arriba para decodificar su hora UTC.",
+    "inspectUnrecognized": "No es un UUID estándar ni un ULID de 26 caracteres.",
+    "inspectFormatLabel": "Formato",
+    "inspectTimestampLabel": "Hora UTC",
+    "inspectNoTimestamp": "Identificador aleatorio puro (sin marca de tiempo).",
+    "copiedToast": "Lote copiado.",
+    "copiedOneToast": "ID copiado.",
+    "copyFailedToast": "Copia manualmente el texto seleccionado abajo.",
+    "exportedCsvToast": "CSV descargado.",
+    "csvNo": "N.º",
+    "csvFormat": "Formato",
+    "csvIdentifier": "Identificador",
+    "errBadCount": "El lote debe ser de 1 a {max}.",
+    "errPrefixLen": "Prefijo máximo de {max} caracteres ASCII.",
+    "errPrefixChars": "Usa caracteres ASCII visibles sin espacios.",
+    "errNanoLen": "Longitud NanoID: 4–64.",
+    "errCustomAlphabet": "Introduce entre 2 y 128 caracteres únicos sin espacios.",
+    "errTokenBytes": "Entropía de token: 8–64 bytes.",
+    "errNoCrypto": "Web Crypto API no disponible."
   },
   "pt": {
     "name": "Português",
@@ -397,7 +1384,58 @@ const messages = {
     "checking": "Verificando…",
     "latest": "Você já tem a versão mais recente.",
     "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
-    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appName": "Forja de IDs",
+    "shortName": "Forja IDs",
+    "guideIntro": "Gera lotes de UUID v4, UUID v7 monotónico (RFC 9562), ULID, NanoID e tokens localmente via Web Crypto com descodificador offline de carimbo de tempo.",
+    "formatGroupAria": "Formato do identificador",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits} bits entropia",
+    "manualCopyHint": "Selecione e copie manualmente:",
+    "forgeNow": "Gerar lote",
+    "copyAll": "Copiar tudo",
+    "exportCsv": "CSV",
+    "copySingleAria": "Copiar ID",
+    "settingsAria": "Definições do gerador",
+    "countLabel": "Tamanho do lote",
+    "decCountAria": "Diminuir lote",
+    "incCountAria": "Aumentar lote",
+    "prefixLabel": "Prefixo (opcional)",
+    "hyphensLabel": "Hífens padrão (8-4-4-4-12)",
+    "uppercaseLabel": "Maiúsculas",
+    "nanoLenLabel": "Comprimento (4–64)",
+    "alphabetLabel": "Alfabeto",
+    "alphaUrlSafe": "URL seguro (64 car.)",
+    "alphaAlnum": "Alfanumérico (62 car.)",
+    "alphaSafe": "Sem ambíguos (56 car.)",
+    "alphaHex": "Hexadecimal (16 car.)",
+    "alphaCustom": "Personalizado…",
+    "customAlphabetLabel": "Caracteres únicos (2–128)",
+    "tokenBytesLabel": "Bytes de entropia (8–64)",
+    "tokenEncodingLabel": "Codificação",
+    "inspectorTitle": "Inspetor de tempo UUID v7 / ULID",
+    "inspectFirstBtn": "Inspecionar #1",
+    "inspectPlaceholder": "Cole um UUID v7 ou ULID…",
+    "inspectEmptyHint": "Cole um UUID v7 ou ULID acima para ver a hora UTC.",
+    "inspectUnrecognized": "Não é um UUID padrão nem um ULID de 26 caracteres.",
+    "inspectFormatLabel": "Detetado",
+    "inspectTimestampLabel": "Hora UTC",
+    "inspectNoTimestamp": "Identificador aleatório puro (sem carimbo de data).",
+    "copiedToast": "Lote copiado.",
+    "copiedOneToast": "ID copiado.",
+    "copyFailedToast": "Copie manualmente o texto selecionado abaixo.",
+    "exportedCsvToast": "CSV transferido.",
+    "csvNo": "N.º",
+    "csvFormat": "Formato",
+    "csvIdentifier": "Identificador",
+    "errBadCount": "O lote deve estar entre 1 e {max}.",
+    "errPrefixLen": "Prefixo até {max} caracteres ASCII.",
+    "errPrefixChars": "O prefixo deve usar ASCII visível sem espaços.",
+    "errNanoLen": "Comprimento NanoID: 4–64.",
+    "errCustomAlphabet": "Insira 2–128 caracteres distintos sem espaços.",
+    "errTokenBytes": "Bytes do token: 8–64.",
+    "errNoCrypto": "Web Crypto API indisponível."
   },
   "fr": {
     "name": "Français",
@@ -433,7 +1471,58 @@ const messages = {
     "checking": "Vérification…",
     "latest": "La version est à jour.",
     "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
-    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appName": "Forge d’Identifiants",
+    "shortName": "Forge ID",
+    "guideIntro": "Génère localement par lot via Web Crypto des UUID v4, UUID v7 monotones (RFC 9562), ULID, NanoID et jetons secrets avec décodeur d’horodatage hors ligne.",
+    "formatGroupAria": "Format d’identifiant",
+    "kindToken": "Jeton",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits} bits d’entropie",
+    "manualCopyHint": "Sélectionnez et copiez manuellement :",
+    "forgeNow": "Générer le lot",
+    "copyAll": "Tout copier",
+    "exportCsv": "CSV",
+    "copySingleAria": "Copier l’ID",
+    "settingsAria": "Paramètres du générateur",
+    "countLabel": "Taille du lot",
+    "decCountAria": "Réduire le lot",
+    "incCountAria": "Augmenter le lot",
+    "prefixLabel": "Préfixe (optionnel)",
+    "hyphensLabel": "Tirets standard (8-4-4-4-12)",
+    "uppercaseLabel": "Majuscules",
+    "nanoLenLabel": "Longueur (4–64)",
+    "alphabetLabel": "Alphabet",
+    "alphaUrlSafe": "URL-safe (64 car.)",
+    "alphaAlnum": "Alphanumérique (62 car.)",
+    "alphaSafe": "Sans ambigus (56 car.)",
+    "alphaHex": "Hexadécimal (16 car.)",
+    "alphaCustom": "Personnalisé…",
+    "customAlphabetLabel": "Caractères uniques (2–128)",
+    "tokenBytesLabel": "Octets d’entropie (8–64)",
+    "tokenEncodingLabel": "Encodage",
+    "inspectorTitle": "Inspecteur d’horodatage UUID v7 / ULID",
+    "inspectFirstBtn": "Inspecter #1",
+    "inspectPlaceholder": "Collez un UUID v7 ou ULID…",
+    "inspectEmptyHint": "Collez un UUID v7 ou ULID pour décoder son horodatage UTC.",
+    "inspectUnrecognized": "Format UUID 128 bits ou ULID 26 caractères non reconnu.",
+    "inspectFormatLabel": "Détecté",
+    "inspectTimestampLabel": "Heure UTC",
+    "inspectNoTimestamp": "Identifiant aléatoire pur (sans horodatage intégré).",
+    "copiedToast": "Lot copié.",
+    "copiedOneToast": "ID copié.",
+    "copyFailedToast": "Copiez manuellement le texte sélectionné ci-dessous.",
+    "exportedCsvToast": "CSV téléchargé.",
+    "csvNo": "N°",
+    "csvFormat": "Format",
+    "csvIdentifier": "Identifiant",
+    "errBadCount": "Taille du lot : 1–{max}.",
+    "errPrefixLen": "Préfixe limité à {max} caractères ASCII.",
+    "errPrefixChars": "Le préfixe doit être en ASCII imprimable sans espace.",
+    "errNanoLen": "Longueur NanoID : 4–64.",
+    "errCustomAlphabet": "Saisissez 2 à 128 caractères distincts sans espace.",
+    "errTokenBytes": "Octets du jeton : 8–64.",
+    "errNoCrypto": "Web Crypto API indisponible."
   },
   "de": {
     "name": "Deutsch",
@@ -469,7 +1558,58 @@ const messages = {
     "checking": "Suche läuft…",
     "latest": "Die Version ist aktuell.",
     "updated": "Das Update wird beim nächsten Öffnen wirksam.",
-    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appName": "ID- & Token-Generator",
+    "shortName": "ID-Forge",
+    "guideIntro": "Erzeugt lokal per Web Crypto UUID v4, streng monotone UUID v7 (RFC 9562), ULID, NanoID und API-Tokens inklusive Offline-Zeitstempel-Decoder.",
+    "formatGroupAria": "ID-Format",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits}-Bit Entropie",
+    "manualCopyHint": "Text unten manuell kopieren:",
+    "forgeNow": "Stapel erzeugen",
+    "copyAll": "Alle kopieren",
+    "exportCsv": "CSV",
+    "copySingleAria": "ID kopieren",
+    "settingsAria": "Generator-Einstellungen",
+    "countLabel": "Anzahl",
+    "decCountAria": "Anzahl verringern",
+    "incCountAria": "Anzahl erhöhen",
+    "prefixLabel": "Präfix (optional)",
+    "hyphensLabel": "Bindestriche (8-4-4-4-12)",
+    "uppercaseLabel": "Großbuchstaben",
+    "nanoLenLabel": "Länge (4–64)",
+    "alphabetLabel": "Zeichensatz",
+    "alphaUrlSafe": "URL-sicher (64 Z.)",
+    "alphaAlnum": "Alphanumerisch (62 Z.)",
+    "alphaSafe": "Verwechslungssicher (56 Z.)",
+    "alphaHex": "Hexadezimal (16 Z.)",
+    "alphaCustom": "Eigener Zeichensatz…",
+    "customAlphabetLabel": "Eigene Zeichen (2–128 eindeutig)",
+    "tokenBytesLabel": "Entropie-Bytes (8–64)",
+    "tokenEncodingLabel": "Kodierung",
+    "inspectorTitle": "UUID v7 / ULID Zeitstempel-Prüfer",
+    "inspectFirstBtn": "#1 prüfen",
+    "inspectPlaceholder": "UUID v7 oder ULID einfügen…",
+    "inspectEmptyHint": "UUID v7 oder ULID einfügen, um den UTC-Zeitstempel zu lesen.",
+    "inspectUnrecognized": "Keine gültige 128-Bit-UUID oder 26-stellige ULID.",
+    "inspectFormatLabel": "Erkannt",
+    "inspectTimestampLabel": "UTC-Zeit",
+    "inspectNoTimestamp": "Rein zufällige ID (kein Zeitstempel enthalten).",
+    "copiedToast": "Stapel kopiert.",
+    "copiedOneToast": "ID kopiert.",
+    "copyFailedToast": "Bitte den markierten Text unten kopieren.",
+    "exportedCsvToast": "CSV heruntergeladen.",
+    "csvNo": "Nr.",
+    "csvFormat": "Format",
+    "csvIdentifier": "Kennung",
+    "errBadCount": "Anzahl muss 1–{max} sein.",
+    "errPrefixLen": "Präfix maximal {max} ASCII-Zeichen.",
+    "errPrefixChars": "Präfix nur druckbare ASCII-Zeichen ohne Leerzeichen.",
+    "errNanoLen": "NanoID-Länge muss 4–64 sein.",
+    "errCustomAlphabet": "2–128 eindeutige Zeichen ohne Leerzeichen eingeben.",
+    "errTokenBytes": "Token-Entropie muss 8–64 Bytes sein.",
+    "errNoCrypto": "Web Crypto API nicht verfügbar."
   },
   "it": {
     "name": "Italiano",
@@ -505,7 +1645,58 @@ const messages = {
     "checking": "Verifica in corso…",
     "latest": "Hai già la versione più recente.",
     "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
-    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appName": "Forgia Identificatori",
+    "shortName": "Forgia ID",
+    "guideIntro": "Genera localmente con Web Crypto lotti di UUID v4, UUID v7 monotoni (RFC 9562), ULID, NanoID e token segreti con decodificatore di timestamp offline.",
+    "formatGroupAria": "Formato identificatore",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits} bit entropia",
+    "manualCopyHint": "Seleziona e copia manualmente:",
+    "forgeNow": "Genera lotto",
+    "copyAll": "Copia tutto",
+    "exportCsv": "CSV",
+    "copySingleAria": "Copia ID",
+    "settingsAria": "Impostazioni generatore",
+    "countLabel": "Quantità",
+    "decCountAria": "Riduci quantità",
+    "incCountAria": "Aumenta quantità",
+    "prefixLabel": "Prefisso (opzionale)",
+    "hyphensLabel": "Trattini standard (8-4-4-4-12)",
+    "uppercaseLabel": "Maiuscole",
+    "nanoLenLabel": "Lunghezza (4–64)",
+    "alphabetLabel": "Alfabeto",
+    "alphaUrlSafe": "URL-safe (64 car.)",
+    "alphaAlnum": "Alfanumerico (62 car.)",
+    "alphaSafe": "Senza ambigui (56 car.)",
+    "alphaHex": "Esadecimale (16 car.)",
+    "alphaCustom": "Personalizzato…",
+    "customAlphabetLabel": "Caratteri unici (2–128)",
+    "tokenBytesLabel": "Byte di entropia (8–64)",
+    "tokenEncodingLabel": "Codifica",
+    "inspectorTitle": "Ispettore timestamp UUID v7 / ULID",
+    "inspectFirstBtn": "Ispeziona #1",
+    "inspectPlaceholder": "Incolla UUID v7 o ULID…",
+    "inspectEmptyHint": "Incolla un UUID v7 o ULID sopra per decodificare l’ora UTC.",
+    "inspectUnrecognized": "Non è un UUID 128 bit o un ULID da 26 caratteri.",
+    "inspectFormatLabel": "Rilevato",
+    "inspectTimestampLabel": "Ora UTC",
+    "inspectNoTimestamp": "Identificatore casuale puro (nessun timestamp).",
+    "copiedToast": "Lotto copiato.",
+    "copiedOneToast": "ID copiato.",
+    "copyFailedToast": "Copia manualmente il testo selezionato sotto.",
+    "exportedCsvToast": "CSV scaricato.",
+    "csvNo": "N.",
+    "csvFormat": "Formato",
+    "csvIdentifier": "Identificatore",
+    "errBadCount": "La quantità deve essere 1–{max}.",
+    "errPrefixLen": "Prefisso fino a {max} caratteri ASCII.",
+    "errPrefixChars": "Usa caratteri ASCII stampabili senza spazi.",
+    "errNanoLen": "Lunghezza NanoID: 4–64.",
+    "errCustomAlphabet": "Inserisci 2–128 caratteri distinti senza spazi.",
+    "errTokenBytes": "Entropia token: 8–64 byte.",
+    "errNoCrypto": "Web Crypto API non disponibile."
   },
   "ru": {
     "name": "Русский",
@@ -541,7 +1732,58 @@ const messages = {
     "checking": "Проверка…",
     "latest": "У вас последняя версия.",
     "updated": "Новая версия будет доступна при следующем запуске.",
-    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appName": "Генератор ID и токенов",
+    "shortName": "Генератор ID",
+    "guideIntro": "Локальная пакетная генерация криптостойких UUID v4, монотонных UUID v7 (RFC 9562), ULID, NanoID и API-токенов через Web Crypto с офлайн-декодером времени.",
+    "formatGroupAria": "Формат идентификатора",
+    "kindToken": "Токен",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits} бит энтропии",
+    "manualCopyHint": "Скопируйте выделенный текст ниже:",
+    "forgeNow": "Сгенерировать",
+    "copyAll": "Копировать все",
+    "exportCsv": "CSV",
+    "copySingleAria": "Копировать ID",
+    "settingsAria": "Настройки генератора",
+    "countLabel": "Размер пакета",
+    "decCountAria": "Меньше",
+    "incCountAria": "Больше",
+    "prefixLabel": "Префикс (опц.)",
+    "hyphensLabel": "Дефисы (8-4-4-4-12)",
+    "uppercaseLabel": "Верхний регистр",
+    "nanoLenLabel": "Длина (4–64)",
+    "alphabetLabel": "Алфавит",
+    "alphaUrlSafe": "URL-безопасный (64 симв.)",
+    "alphaAlnum": "Буквы и цифры (62 симв.)",
+    "alphaSafe": "Без похожих (56 симв.)",
+    "alphaHex": "Шестнадцатеричный (16 симв.)",
+    "alphaCustom": "Свой алфавит…",
+    "customAlphabetLabel": "Уникальные символы (2–128)",
+    "tokenBytesLabel": "Байты энтропии (8–64)",
+    "tokenEncodingLabel": "Кодировка",
+    "inspectorTitle": "Декодер времени UUID v7 / ULID",
+    "inspectFirstBtn": "Проверить #1",
+    "inspectPlaceholder": "Вставьте UUID v7 или ULID…",
+    "inspectEmptyHint": "Вставьте UUID v7 или ULID выше для чтения UTC-времени создания.",
+    "inspectUnrecognized": "Не распознан как 128-битный UUID или 26-символьный ULID.",
+    "inspectFormatLabel": "Формат",
+    "inspectTimestampLabel": "Время UTC",
+    "inspectNoTimestamp": "Чисто случайный ID (без метки времени).",
+    "copiedToast": "Пакет скопирован.",
+    "copiedOneToast": "ID скопирован.",
+    "copyFailedToast": "Скопируйте текст из поля ниже вручную.",
+    "exportedCsvToast": "CSV скачан.",
+    "csvNo": "№",
+    "csvFormat": "Формат",
+    "csvIdentifier": "Идентификатор",
+    "errBadCount": "Количество: от 1 до {max}.",
+    "errPrefixLen": "Префикс не более {max} ASCII-символов.",
+    "errPrefixChars": "Префикс: печатные ASCII-символы без пробелов.",
+    "errNanoLen": "Длина NanoID: от 4 до 64.",
+    "errCustomAlphabet": "Введите 2–128 уникальных символов без пробелов.",
+    "errTokenBytes": "Размер токена: 8–64 байт.",
+    "errNoCrypto": "Web Crypto API недоступен."
   },
   "tr": {
     "name": "Türkçe",
@@ -577,7 +1819,58 @@ const messages = {
     "checking": "Kontrol ediliyor…",
     "latest": "Sürüm güncel.",
     "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
-    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appName": "Kimlik ve Token Üretici",
+    "shortName": "ID Üretici",
+    "guideIntro": "Web Crypto ile tarayıcıda çevrimdışı UUID v4, monoton UUID v7 (RFC 9562), ULID, NanoID ve API tokenları üretir; zaman damgası çözücü içerir.",
+    "formatGroupAria": "Kimlik biçimi",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits}-bit entropi",
+    "manualCopyHint": "Aşağıdaki metni manuel kopyalayın:",
+    "forgeNow": "Toplu üret",
+    "copyAll": "Tümünü kopyala",
+    "exportCsv": "CSV",
+    "copySingleAria": "ID kopyala",
+    "settingsAria": "Üretici ayarları",
+    "countLabel": "Üretim adedi",
+    "decCountAria": "Adet azalt",
+    "incCountAria": "Adet artır",
+    "prefixLabel": "Ön ek (isteğe bağlı)",
+    "hyphensLabel": "Standart tireler (8-4-4-4-12)",
+    "uppercaseLabel": "Büyük harf",
+    "nanoLenLabel": "Uzunluk (4–64)",
+    "alphabetLabel": "Alfabe",
+    "alphaUrlSafe": "URL güvenli (64 krk.)",
+    "alphaAlnum": "Alfasayısal (62 krk.)",
+    "alphaSafe": "Karışmayan (56 krk.)",
+    "alphaHex": "Onaltılık (16 krk.)",
+    "alphaCustom": "Özel alfabe…",
+    "customAlphabetLabel": "Benzersiz karakterler (2–128)",
+    "tokenBytesLabel": "Entropi baytı (8–64)",
+    "tokenEncodingLabel": "Kodlama",
+    "inspectorTitle": "UUID v7 / ULID Zaman Çözücü",
+    "inspectFirstBtn": "#1 İncele",
+    "inspectPlaceholder": "UUID v7 veya ULID yapıştırın…",
+    "inspectEmptyHint": "UTC oluşturulma zamanını çözmek için UUID v7 veya ULID yapıştırın.",
+    "inspectUnrecognized": "Geçerli bir 128-bit UUID veya 26 karakterli ULID değil.",
+    "inspectFormatLabel": "Algılanan",
+    "inspectTimestampLabel": "UTC zamanı",
+    "inspectNoTimestamp": "Saf rastgele kimlik (gömülü zaman damgası yok).",
+    "copiedToast": "Liste kopyalandı.",
+    "copiedOneToast": "ID kopyalandı.",
+    "copyFailedToast": "Aşağıdaki seçili metni manuel kopyalayın.",
+    "exportedCsvToast": "CSV indirildi.",
+    "csvNo": "No",
+    "csvFormat": "Biçim",
+    "csvIdentifier": "Kimlik",
+    "errBadCount": "Adet 1–{max} arasında olmalıdır.",
+    "errPrefixLen": "Ön ek en fazla {max} ASCII karakter olabilir.",
+    "errPrefixChars": "Ön ek boşluksuz görünür ASCII olmalıdır.",
+    "errNanoLen": "NanoID uzunluğu 4–64 olmalıdır.",
+    "errCustomAlphabet": "Boşluksuz 2–128 farklı karakter girin.",
+    "errTokenBytes": "Token boyutu 8–64 bayt olmalıdır.",
+    "errNoCrypto": "Web Crypto API kullanılamıyor."
   },
   "ar": {
     "name": "العربية",
@@ -613,7 +1906,58 @@ const messages = {
     "checking": "جارٍ التحقّق…",
     "latest": "لديك أحدث إصدار.",
     "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
-    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appName": "مولّد المعرّفات",
+    "shortName": "مولّد ID",
+    "guideIntro": "يولّد دفعات من UUID v4 وUUID v7 المرتب زمنيًا (RFC 9562) وULID وNanoID ورموز API محليًا عبر Web Crypto مع محلل طابع زمني دون اتصال.",
+    "formatGroupAria": "صيغة المعرّف",
+    "kindToken": "رمز سري",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "إنتروبيا {bits} بت",
+    "manualCopyHint": "حدد النص أدناه وانسخه يدويًا:",
+    "forgeNow": "توليد دفعة جديدة",
+    "copyAll": "نسخ الكل",
+    "exportCsv": "CSV",
+    "copySingleAria": "نسخ المعرّف",
+    "settingsAria": "إعدادات التوليد",
+    "countLabel": "حجم الدفعة",
+    "decCountAria": "تقليل العدد",
+    "incCountAria": "زيادة العدد",
+    "prefixLabel": "بادئة اختيارية",
+    "hyphensLabel": "شرطات قياسية (8-4-4-4-12)",
+    "uppercaseLabel": "أحرف كبيرة",
+    "nanoLenLabel": "الطول (4–64)",
+    "alphabetLabel": "الأبجدية",
+    "alphaUrlSafe": "آمن للروابط (64 حرفًا)",
+    "alphaAlnum": "أحرف وأرقام (62 حرفًا)",
+    "alphaSafe": "بدون متشابهات (56 حرفًا)",
+    "alphaHex": "سداسي عشري (16 حرفًا)",
+    "alphaCustom": "أبجدية مخصصة…",
+    "customAlphabetLabel": "أحرف فريدة (2–128)",
+    "tokenBytesLabel": "بايتات الإنتروبيا (8–64)",
+    "tokenEncodingLabel": "الترميز",
+    "inspectorTitle": "محلل الطابع الزمني UUID v7 / ULID",
+    "inspectFirstBtn": "فحص #1",
+    "inspectPlaceholder": "الصق UUID v7 أو ULID…",
+    "inspectEmptyHint": "الصق UUID v7 أو ULID أعلاه لفك تشفير وقت الإنشاء بـ UTC.",
+    "inspectUnrecognized": "ليس UUID قياسيًا ولا ULID من 26 خانة.",
+    "inspectFormatLabel": "الصيغة",
+    "inspectTimestampLabel": "وقت UTC",
+    "inspectNoTimestamp": "معرّف عشوائي بالكامل (لا يحتوي على طابع زمني).",
+    "copiedToast": "تم نسخ الدفعة.",
+    "copiedOneToast": "تم نسخ المعرّف.",
+    "copyFailedToast": "انسخ النص المحدد أدناه يدويًا.",
+    "exportedCsvToast": "تم تنزيل ملف CSV.",
+    "csvNo": "رقم",
+    "csvFormat": "الصيغة",
+    "csvIdentifier": "المعرّف",
+    "errBadCount": "حجم الدفعة بين 1 و{max}.",
+    "errPrefixLen": "البادئة حتى {max} حرف ASCII.",
+    "errPrefixChars": "استخدم أحرف ASCII مرئية بدون مسافات.",
+    "errNanoLen": "طول NanoID بين 4 و64.",
+    "errCustomAlphabet": "أدخل 2–128 حرفًا فريدًا بدون مسافات.",
+    "errTokenBytes": "حجم الرمز بين 8 و64 بايت.",
+    "errNoCrypto": "واجهة Web Crypto غير متوفرة."
   },
   "hi": {
     "name": "हिन्दी",
@@ -649,7 +1993,58 @@ const messages = {
     "checking": "जाँच जारी है…",
     "latest": "आपके पास नवीनतम संस्करण है।",
     "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
-    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appName": "आईडी व टोकन जनरेटर",
+    "shortName": "ID जनरेटर",
+    "guideIntro": "Web Crypto द्वारा ब्राउज़र में ऑफ़लाइन UUID v4, क्रमबद्ध UUID v7 (RFC 9562), ULID, NanoID और API टोकन बनाता है, साथ में टाइमस्टैम्प डिकोडर।",
+    "formatGroupAria": "पहचानकर्ता प्रारूप",
+    "kindToken": "टोकन",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits}-बिट एन्ट्रॉपी",
+    "manualCopyHint": "नीचे चयनित टेक्स्ट कॉपी करें:",
+    "forgeNow": "बैच बनाएँ",
+    "copyAll": "सभी कॉपी करें",
+    "exportCsv": "CSV",
+    "copySingleAria": "ID कॉपी करें",
+    "settingsAria": "जनरेटर सेटिंग्स",
+    "countLabel": "बैच संख्या",
+    "decCountAria": "संख्या घटाएँ",
+    "incCountAria": "संख्या बढ़ाएँ",
+    "prefixLabel": "प्रीफ़िक्स (वैकल्पिक)",
+    "hyphensLabel": "मानक हाइफ़न (8-4-4-4-12)",
+    "uppercaseLabel": "बड़े अक्षर (Uppercase)",
+    "nanoLenLabel": "लंबाई (4–64)",
+    "alphabetLabel": "वर्णमाला",
+    "alphaUrlSafe": "URL-सुरक्षित (64 वर्ण)",
+    "alphaAlnum": "अक्षर व अंक (62 वर्ण)",
+    "alphaSafe": "स्पष्ट वर्ण (56 वर्ण)",
+    "alphaHex": "हेक्साडेसिमल (16 वर्ण)",
+    "alphaCustom": "कस्टम वर्णमाला…",
+    "customAlphabetLabel": "अनोखे वर्ण (2–128)",
+    "tokenBytesLabel": "एन्ट्रॉपी बाइट्स (8–64)",
+    "tokenEncodingLabel": "एनकोडिंग",
+    "inspectorTitle": "UUID v7 / ULID टाइमस्टैम्प निरीक्षक",
+    "inspectFirstBtn": "#1 जाँचें",
+    "inspectPlaceholder": "UUID v7 या ULID पेस्ट करें…",
+    "inspectEmptyHint": "UTC समय देखने के लिए ऊपर UUID v7 या ULID पेस्ट करें।",
+    "inspectUnrecognized": "मान्य 128-बिट UUID या 26-वर्ण ULID नहीं है।",
+    "inspectFormatLabel": "प्रारूप",
+    "inspectTimestampLabel": "UTC समय",
+    "inspectNoTimestamp": "शुद्ध रैंडम पहचानकर्ता (कोई टाइमस्टैम्प नहीं)।",
+    "copiedToast": "पूरा बैच कॉपी हो गया।",
+    "copiedOneToast": "ID कॉपी हो गई।",
+    "copyFailedToast": "नीचे दिए टेक्स्ट को मैन्युअल कॉपी करें।",
+    "exportedCsvToast": "CSV डाउनलोड हो गई।",
+    "csvNo": "क्र.",
+    "csvFormat": "प्रारूप",
+    "csvIdentifier": "पहचानकर्ता",
+    "errBadCount": "बैच संख्या 1–{max} होनी चाहिए।",
+    "errPrefixLen": "प्रीफ़िक्स अधिकतम {max} ASCII वर्ण।",
+    "errPrefixChars": "प्रीफ़िक्स में बिना स्पेस के ASCII वर्ण लिखें।",
+    "errNanoLen": "NanoID लंबाई 4–64 होनी चाहिए।",
+    "errCustomAlphabet": "बिना स्पेस के 2–128 भिन्न वर्ण लिखें।",
+    "errTokenBytes": "टोकन बाइट्स 8–64 होने चाहिए।",
+    "errNoCrypto": "Web Crypto API उपलब्ध नहीं है।"
   },
   "bn": {
     "name": "বাংলা",
@@ -685,7 +2080,58 @@ const messages = {
     "checking": "যাচাই চলছে…",
     "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
     "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
-    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appName": "আইডি ও টोकেন জেনারেটর",
+    "shortName": "ID জেনারেটর",
+    "guideIntro": "Web Crypto দিয়ে ব্রাউজারে অফলাইনে UUID v4, ক্রমানুসারী UUID v7 (RFC 9562), ULID, NanoID ও API টোকেন তৈরি করে এবং টাইমস্ট্যাম্প ডিকোড করে।",
+    "formatGroupAria": "আইডি ফরম্যাট",
+    "kindToken": "টোকেন",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "{bits}-বিট এনট্রপি",
+    "manualCopyHint": "নিচের নির্বাচিত লেখা কপি করুন:",
+    "forgeNow": "ব্যাচ তৈরি করুন",
+    "copyAll": "সব কপি করুন",
+    "exportCsv": "CSV",
+    "copySingleAria": "ID কপি করুন",
+    "settingsAria": "জেনারেটর সেটিংস",
+    "countLabel": "ব্যাচ সংখ্যা",
+    "decCountAria": "সংখ্যা কমান",
+    "incCountAria": "সংখ্যা বাড়ান",
+    "prefixLabel": "প্রিফিক্স (ঐচ্ছিক)",
+    "hyphensLabel": "হাইফেনসহ (8-4-4-4-12)",
+    "uppercaseLabel": "বড় হাতের অক্ষর",
+    "nanoLenLabel": "দৈর্ঘ্য (4–64)",
+    "alphabetLabel": "অক্ষর সেট",
+    "alphaUrlSafe": "URL-নিরাপদ (64 অক্ষর)",
+    "alphaAlnum": "বর্ণ ও সংখ্যা (62 অক্ষর)",
+    "alphaSafe": "দ্ব্যর্থহীন (56 অক্ষর)",
+    "alphaHex": "হেক্সাডেসিমেল (16 অক্ষর)",
+    "alphaCustom": "কাস্টম অক্ষর সেট…",
+    "customAlphabetLabel": "অনন্য অক্ষর (2–128)",
+    "tokenBytesLabel": "এনট্রপি বাইট (8–64)",
+    "tokenEncodingLabel": "এনকোডিং",
+    "inspectorTitle": "UUID v7 / ULID টাইমস্ট্যাম্প ডিকোডার",
+    "inspectFirstBtn": "#1 যাচাই",
+    "inspectPlaceholder": "UUID v7 বা ULID পেস্ট করুন…",
+    "inspectEmptyHint": "UTC তৈরির সময় দেখতে উপরে UUID v7 বা ULID পেস্ট করুন।",
+    "inspectUnrecognized": "সঠিক 128-বিট UUID বা 26-অক্ষরের ULID নয়।",
+    "inspectFormatLabel": "শনাক্তকৃত",
+    "inspectTimestampLabel": "UTC সময়",
+    "inspectNoTimestamp": "বিশুদ্ধ র‍্যান্ডম আইডি (কোনো টাইমস্ট্যাম্প নেই)।",
+    "copiedToast": "ব্যাচ কপি হয়েছে।",
+    "copiedOneToast": "আইডি কপি হয়েছে।",
+    "copyFailedToast": "নিচের লেখাটি ম্যানুয়ালি কপি করুন।",
+    "exportedCsvToast": "CSV ডাউনলোড হয়েছে।",
+    "csvNo": "ক্রমিক",
+    "csvFormat": "ফরম্যাট",
+    "csvIdentifier": "আইডি",
+    "errBadCount": "সংখ্যা ১–{max} হতে হবে।",
+    "errPrefixLen": "প্রিফিক্স সর্বোচ্চ {max} ASCII অক্ষর।",
+    "errPrefixChars": "স্পেস ছাড়া দৃশ্যমান ASCII অক্ষর ব্যবহার করুন।",
+    "errNanoLen": "NanoID দৈর্ঘ্য ৪–৬৪ হতে হবে।",
+    "errCustomAlphabet": "স্পেস ছাড়া ২–১২৮টি ভিন্ন অক্ষর দিন।",
+    "errTokenBytes": "টোকেন বাইট ৮–৬৪ হতে হবে।",
+    "errNoCrypto": "Web Crypto API উপলব্ধ নয়।"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -721,7 +2167,58 @@ const messages = {
     "checking": "Memeriksa…",
     "latest": "Versi sudah terbaru.",
     "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
-    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appName": "Pembuat ID & Token",
+    "shortName": "ID Forge",
+    "guideIntro": "Membuat batch UUID v4, UUID v7 monotonik (RFC 9562), ULID, NanoID, dan token API secara lokal lewat Web Crypto lengkap dengan pemeriksa stempel waktu offline.",
+    "formatGroupAria": "Format ID",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "Entropi {bits}-bit",
+    "manualCopyHint": "Salin teks terpilih di bawah:",
+    "forgeNow": "Buat batch baru",
+    "copyAll": "Salin semua",
+    "exportCsv": "CSV",
+    "copySingleAria": "Salin ID",
+    "settingsAria": "Pengaturan generator",
+    "countLabel": "Jumlah batch",
+    "decCountAria": "Kurangi jumlah",
+    "incCountAria": "Tambah jumlah",
+    "prefixLabel": "Awalan / prefix (opsional)",
+    "hyphensLabel": "Tanda hubung standar (8-4-4-4-12)",
+    "uppercaseLabel": "Huruf kapital",
+    "nanoLenLabel": "Panjang (4–64)",
+    "alphabetLabel": "Karakter",
+    "alphaUrlSafe": "Aman-URL (64 kar.)",
+    "alphaAlnum": "Alfanumerik (62 kar.)",
+    "alphaSafe": "Tanpa mirip (56 kar.)",
+    "alphaHex": "Heksadesimal (16 kar.)",
+    "alphaCustom": "Alfabet kustom…",
+    "customAlphabetLabel": "Karakter unik (2–128)",
+    "tokenBytesLabel": "Byte entropi (8–64)",
+    "tokenEncodingLabel": "Pengodean",
+    "inspectorTitle": "Pemeriksa Waktu UUID v7 / ULID",
+    "inspectFirstBtn": "Periksa #1",
+    "inspectPlaceholder": "Tempel UUID v7 atau ULID…",
+    "inspectEmptyHint": "Tempel UUID v7 atau ULID di atas untuk membaca waktu UTC.",
+    "inspectUnrecognized": "Bukan UUID 128-bit atau ULID 26 karakter yang valid.",
+    "inspectFormatLabel": "Terdeteksi",
+    "inspectTimestampLabel": "Waktu UTC",
+    "inspectNoTimestamp": "ID acak murni (tanpa stempel waktu).",
+    "copiedToast": "Batch disalin.",
+    "copiedOneToast": "ID disalin.",
+    "copyFailedToast": "Salin teks terpilih di bawah secara manual.",
+    "exportedCsvToast": "CSV diunduh.",
+    "csvNo": "No",
+    "csvFormat": "Format",
+    "csvIdentifier": "Identifikasi",
+    "errBadCount": "Jumlah batch harus 1–{max}.",
+    "errPrefixLen": "Awalan maksimal {max} karakter ASCII.",
+    "errPrefixChars": "Gunakan karakter ASCII tanpa spasi.",
+    "errNanoLen": "Panjang NanoID harus 4–64.",
+    "errCustomAlphabet": "Masukkan 2–128 karakter unik tanpa spasi.",
+    "errTokenBytes": "Byte token harus 8–64.",
+    "errNoCrypto": "Web Crypto API tidak tersedia."
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -757,7 +2254,58 @@ const messages = {
     "checking": "Đang kiểm tra…",
     "latest": "Bạn đang dùng phiên bản mới nhất.",
     "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
-    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appName": "Tạo mã định danh ID",
+    "shortName": "ID Forge",
+    "guideIntro": "Tạo hàng loạt UUID v4, UUID v7 đơn điệu (RFC 9562), ULID, NanoID và API token cục bộ bằng Web Crypto kèm bộ giải mã dấu thời gian ngoại tuyến.",
+    "formatGroupAria": "Định dạng mã",
+    "kindToken": "Token",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "Entropy {bits}-bit",
+    "manualCopyHint": "Chọn và sao chép thủ công:",
+    "forgeNow": "Tạo lô mới",
+    "copyAll": "Sao chép tất cả",
+    "exportCsv": "CSV",
+    "copySingleAria": "Sao chép ID",
+    "settingsAria": "Cài đặt bộ tạo",
+    "countLabel": "Số lượng",
+    "decCountAria": "Giảm số lượng",
+    "incCountAria": "Tăng số lượng",
+    "prefixLabel": "Tiền tố (tùy chọn)",
+    "hyphensLabel": "Dấu gạch nối chuẩn (8-4-4-4-12)",
+    "uppercaseLabel": "Chữ in hoa",
+    "nanoLenLabel": "Độ dài (4–64)",
+    "alphabetLabel": "Bảng ký tự",
+    "alphaUrlSafe": "An toàn URL (64 ký tự)",
+    "alphaAlnum": "Chữ & số (62 ký tự)",
+    "alphaSafe": "Tránh nhầm lẫn (56 ký tự)",
+    "alphaHex": "Hệ thập lục phân (16 ký tự)",
+    "alphaCustom": "Tùy chỉnh…",
+    "customAlphabetLabel": "Ký tự duy nhất (2–128)",
+    "tokenBytesLabel": "Số byte entropy (8–64)",
+    "tokenEncodingLabel": "Mã hóa",
+    "inspectorTitle": "Giải mã thời gian UUID v7 / ULID",
+    "inspectFirstBtn": "Kiểm tra #1",
+    "inspectPlaceholder": "Dán UUID v7 hoặc ULID…",
+    "inspectEmptyHint": "Dán UUID v7 hoặc ULID ở trên để xem thời điểm tạo UTC.",
+    "inspectUnrecognized": "Không phải UUID 128-bit hoặc ULID 26 ký tự hợp lệ.",
+    "inspectFormatLabel": "Định dạng",
+    "inspectTimestampLabel": "Giờ UTC",
+    "inspectNoTimestamp": "Mã ngẫu nhiên thuần túy (không chứa dấu thời gian).",
+    "copiedToast": "Đã sao chép toàn bộ.",
+    "copiedOneToast": "Đã sao chép ID.",
+    "copyFailedToast": "Hãy sao chép thủ công văn bản bên dưới.",
+    "exportedCsvToast": "Đã tải CSV.",
+    "csvNo": "STT",
+    "csvFormat": "Định dạng",
+    "csvIdentifier": "Mã định danh",
+    "errBadCount": "Số lượng phải từ 1 đến {max}.",
+    "errPrefixLen": "Tiền tố tối đa {max} ký tự ASCII.",
+    "errPrefixChars": "Tiền tố chỉ dùng ký tự ASCII không khoảng trắng.",
+    "errNanoLen": "Độ dài NanoID từ 4 đến 64.",
+    "errCustomAlphabet": "Nhập 2–128 ký tự khác nhau không có khoảng trắng.",
+    "errTokenBytes": "Số byte token từ 8 đến 64.",
+    "errNoCrypto": "Trình duyệt không hỗ trợ Web Crypto API."
   },
   "th": {
     "name": "ไทย",
@@ -793,7 +2341,58 @@ const messages = {
     "checking": "กำลังตรวจสอบ…",
     "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
     "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
-    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appName": "เครื่องมือสร้างรหัส ID",
+    "shortName": "สร้างรหัส ID",
+    "guideIntro": "สร้างรหัส UUID v4, UUID v7 เรียงตามเวลา (RFC 9562), ULID, NanoID และ API Token แบบกลุ่มในเบราว์เซอร์ด้วย Web Crypto พร้อมตัวถอดรหัสเวลาแบบออฟไลน์",
+    "formatGroupAria": "รูปแบบรหัส",
+    "kindToken": "โทเคน",
+    "summaryForged": "{n} × {format}",
+    "entropyPill": "เอนโทรปี {bits} บิต",
+    "manualCopyHint": "คัดลอกข้อความด้านล่างด้วยตนเอง:",
+    "forgeNow": "สร้างชุดใหม่",
+    "copyAll": "คัดลอกทั้งหมด",
+    "exportCsv": "CSV",
+    "copySingleAria": "คัดลอก ID",
+    "settingsAria": "ตั้งค่าการสร้างรหัส",
+    "countLabel": "จำนวนต่อชุด",
+    "decCountAria": "ลดจำนวน",
+    "incCountAria": "เพิ่มจำนวน",
+    "prefixLabel": "คำนำหน้า / Prefix (ไม่บังคับ)",
+    "hyphensLabel": "ขีดคั่นมาตรฐาน (8-4-4-4-12)",
+    "uppercaseLabel": "ตัวพิมพ์ใหญ่",
+    "nanoLenLabel": "ความยาว (4–64)",
+    "alphabetLabel": "ชุดอักขระ",
+    "alphaUrlSafe": "ปลอดภัยต่อ URL (64 ตัว)",
+    "alphaAlnum": "ตัวอักษรและตัวเลข (62 ตัว)",
+    "alphaSafe": "ตัดตัวคล้ายกัน (56 ตัว)",
+    "alphaHex": "ฐานสิบหก (16 ตัว)",
+    "alphaCustom": "กำหนดเอง…",
+    "customAlphabetLabel": "อักขระไม่ซ้ำกัน (2–128 ตัว)",
+    "tokenBytesLabel": "จำนวนไบต์สุ่ม (8–64)",
+    "tokenEncodingLabel": "การเข้ารหัส",
+    "inspectorTitle": "ตัวถอดรหัสเวลา UUID v7 / ULID",
+    "inspectFirstBtn": "ตรวจ #1",
+    "inspectPlaceholder": "วาง UUID v7 หรือ ULID…",
+    "inspectEmptyHint": "วาง UUID v7 หรือ ULID ด้านบนเพื่ออ่านเวลาสร้าง UTC",
+    "inspectUnrecognized": "ไม่ใช่รูปแบบ UUID 128 บิต หรือ ULID 26 ตัวอักษร",
+    "inspectFormatLabel": "รูปแบบ",
+    "inspectTimestampLabel": "เวลา UTC",
+    "inspectNoTimestamp": "รหัสสุ่มล้วน (ไม่มีเวลาฝังอยู่)",
+    "copiedToast": "คัดลอกทั้งชุดแล้ว",
+    "copiedOneToast": "คัดลอก ID แล้ว",
+    "copyFailedToast": "โปรดคัดลอกข้อความด้านล่างด้วยตนเอง",
+    "exportedCsvToast": "ดาวน์โหลด CSV แล้ว",
+    "csvNo": "ลำดับ",
+    "csvFormat": "รูปแบบ",
+    "csvIdentifier": "รหัส",
+    "errBadCount": "จำนวนต้องอยู่ระหว่าง 1–{max}",
+    "errPrefixLen": "คำนำหน้ารองรับสูงสุด {max} ตัวอักษร ASCII",
+    "errPrefixChars": "คำนำหน้าต้องเป็นอักขระ ASCII ที่ไม่มีช่องว่าง",
+    "errNanoLen": "ความยาว NanoID ต้องอยู่ระหว่าง 4–64",
+    "errCustomAlphabet": "กรอกอักขระไม่ซ้ำกัน 2–128 ตัวโดยไม่มีช่องว่าง",
+    "errTokenBytes": "ขนาดโทเคนต้องอยู่ระหว่าง 8–64 ไบต์",
+    "errNoCrypto": "เบราว์เซอร์ไม่รองรับ Web Crypto API"
   }
 };
 
@@ -818,116 +2417,1070 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 <script>
 'use strict';
 
-const el = id => document.getElementById(id);
-const storageKey = 'id-forge.language';
-const language = el('language');
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-let toastTimer = 0;
-function showToast(message, durationMs = 1800) {
-  if (!toast) return;
-  clearTimeout(toastTimer);
-  toast.textContent = String(message ?? '');
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.IdCore = factory();
   }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show');
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
-el('version').textContent = RELEASE;
-language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name,code));
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const MAX_BATCH = 500;
+  const MAX_PREFIX_LEN = 24;
+  const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const CROCKFORD_DECODE = new Map();
+  for (let i = 0; i < CROCKFORD.length; i++) {
+    CROCKFORD_DECODE.set(CROCKFORD[i], i);
+    CROCKFORD_DECODE.set(CROCKFORD[i].toLowerCase(), i);
+  }
+  CROCKFORD_DECODE.set('O', 0);
+  CROCKFORD_DECODE.set('o', 0);
+  CROCKFORD_DECODE.set('I', 1);
+  CROCKFORD_DECODE.set('i', 1);
+  CROCKFORD_DECODE.set('L', 1);
+  CROCKFORD_DECODE.set('l', 1);
 
-function translate() {
-  const code = choice || detectLanguage(navigator.languages, navigator.language);
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
-  language.options[0].textContent = t.auto;
-  language.value = choice || 'auto';
-  for (const id of ['language','help','close']) el(id).setAttribute('aria-label',t[id]);
-  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
-  const moreApps = el('moreApps');
-  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : '';
-    const params = new URLSearchParams({ app: 'id-forge', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  const ALPHABETS = {
+    urlsafe: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz-',
+    alnum: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+    nolookalike: '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz',
+    hex: '0123456789abcdef'
+  };
+
+  function getCryptoApi(cryptoObj) {
+    const c = cryptoObj || (typeof globalThis !== 'undefined' ? globalThis.crypto : null);
+    if (!c || typeof c.getRandomValues !== 'function') {
+      const err = new Error('Web Crypto API unavailable');
+      err.code = 'ERR_NO_WEB_CRYPTO';
+      throw err;
+    }
+    return c;
   }
-}
-language.onchange = () => {
-  choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(storageKey, choice);
-    else localStorage.removeItem(storageKey);
-  } catch {}
-  if (location.protocol !== 'file:') {
-    const url = new URL(location.href);
-    url.searchParams.delete('lang');
-    history.replaceState(null,'',url);
+
+  function createByteStream(cryptoObj) {
+    const c = getCryptoApi(cryptoObj);
+    const buf = new Uint8Array(1024);
+    let idx = buf.length;
+    return {
+      nextBytes(n) {
+        const out = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          if (idx >= buf.length) {
+            c.getRandomValues(buf);
+            idx = 0;
+          }
+          out[i] = buf[idx++];
+        }
+        return out;
+      },
+      nextU32() {
+        const b = this.nextBytes(4);
+        return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+      }
+    };
   }
-  translate();
-};
-window.addEventListener('languagechange',()=>{ if (!choice) translate(); });
-el('help').onclick = () => dialog.showModal();
-const shareBtn = el('share');
-if (shareBtn) {
-  // For result/interactive apps, move #share to the main page and include a readable summary (R053/R102).
-  shareBtn.onclick = async () => {
-    const code = choice || detectLanguage(navigator.languages, navigator.language);
-    const t = messages[code];
+
+  function randomIntBelow(maxExclusive, stream) {
+    const m = Math.floor(maxExclusive);
+    if (!(m > 1)) return 0;
+    const limit = Math.floor(0x100000000 / m) * m;
+    let r = stream.nextU32();
+    while (r >= limit) {
+      r = stream.nextU32();
+    }
+    return r % m;
+  }
+
+  function normalizeDigits(raw) {
+    return String(raw ?? '')
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .trim();
+  }
+
+  const HEX_TABLE = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
+  function bytesToUuidString(bytes, hyphens = true, uppercase = false) {
+    let h = '';
+    for (let i = 0; i < 16; i++) h += HEX_TABLE[bytes[i]];
+    const formatted = hyphens
+      ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`
+      : h;
+    return uppercase ? formatted.toUpperCase() : formatted;
+  }
+
+  // RFC 9562 §5.4 UUID v4
+  function makeUuidV4(stream, hyphens, uppercase) {
+    const b = stream.nextBytes(16);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    return bytesToUuidString(b, hyphens, uppercase);
+  }
+
+  // RFC 9562 §5.7 & §6.2 Monotonic UUID v7 state
+  function createUuidV7Generator(stream) {
+    let lastMs = -1;
+    let seq12 = 0;
+    return function nextUuidV7(nowMs, hyphens, uppercase) {
+      let ts = Math.floor(nowMs);
+      if (ts > lastMs) {
+        lastMs = ts;
+        // Seed 11-bit random start so room remains for monotonic increments within same ms
+        const r = stream.nextBytes(2);
+        seq12 = ((r[0] << 8) | r[1]) & 0x07ff;
+      } else {
+        seq12 = (seq12 + 1) & 0x0fff;
+        if (seq12 === 0) {
+          // 12-bit counter rollover carries +1 ms per RFC 9562 §6.2
+          lastMs += 1;
+        }
+        ts = lastMs;
+      }
+
+      const b = stream.nextBytes(16);
+      const hi16 = Math.floor(ts / 0x100000000);
+      const lo32 = ts >>> 0;
+      b[0] = (hi16 >>> 8) & 0xff;
+      b[1] = hi16 & 0xff;
+      b[2] = (lo32 >>> 24) & 0xff;
+      b[3] = (lo32 >>> 16) & 0xff;
+      b[4] = (lo32 >>> 8) & 0xff;
+      b[5] = lo32 & 0xff;
+      b[6] = 0x70 | ((seq12 >>> 8) & 0x0f);
+      b[7] = seq12 & 0xff;
+      b[8] = (b[8] & 0x3f) | 0x80;
+      return bytesToUuidString(b, hyphens, uppercase);
+    };
+  }
+
+  function encodeTimeCrockford10(ms) {
+    let rem = Math.floor(ms);
+    const chars = new Array(10);
+    for (let i = 9; i >= 0; i--) {
+      chars[i] = CROCKFORD[rem % 32];
+      rem = Math.floor(rem / 32);
+    }
+    return chars.join('');
+  }
+
+  // Official ULID monotonic 80-bit (16 Base32 digit) generator
+  function createUlidGenerator(stream) {
+    let lastMs = -1;
+    let lastRand16 = null;
+
+    return function nextUlid(nowMs, lowercase = false) {
+      let ts = Math.floor(nowMs);
+      if (ts > lastMs || !lastRand16) {
+        lastMs = ts;
+        lastRand16 = new Uint8Array(16);
+        for (let i = 0; i < 16; i++) {
+          lastRand16[i] = randomIntBelow(32, stream);
+        }
+      } else {
+        // Increment 16-digit base-32 big-endian array by +1
+        let carry = 1;
+        for (let i = 15; i >= 0 && carry > 0; i--) {
+          const sum = lastRand16[i] + carry;
+          lastRand16[i] = sum & 31;
+          carry = sum >>> 5;
+        }
+        if (carry > 0) {
+          lastMs += 1;
+          for (let i = 0; i < 16; i++) lastRand16[i] = 0;
+        }
+        ts = lastMs;
+      }
+
+      const timePart = encodeTimeCrockford10(ts);
+      let randPart = '';
+      for (let i = 0; i < 16; i++) randPart += CROCKFORD[lastRand16[i]];
+      const ulid = timePart + randPart;
+      return lowercase ? ulid.toLowerCase() : ulid;
+    };
+  }
+
+  function makeNanoId(stream, length, alphabet) {
+    let out = '';
+    for (let i = 0; i < length; i++) {
+      out += alphabet[randomIntBelow(alphabet.length, stream)];
+    }
+    return out;
+  }
+
+  function bytesToBase64Url(bytes) {
+    const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      out += B64[b0 >>> 2];
+      out += B64[((b0 & 3) << 4) | (b1 >>> 4)];
+      if (i + 1 < bytes.length) out += B64[((b1 & 15) << 2) | (b2 >>> 6)];
+      if (i + 2 < bytes.length) out += B64[b2 & 63];
+    }
+    return out;
+  }
+
+  function makeToken(stream, byteLen, encoding, uppercaseHex) {
+    const b = stream.nextBytes(byteLen);
+    if (encoding === 'base64url') {
+      return bytesToBase64Url(b);
+    }
+    let h = '';
+    for (let i = 0; i < b.length; i++) h += HEX_TABLE[b[i]];
+    return uppercaseHex ? h.toUpperCase() : h;
+  }
+
+  function deduplicateAlphabet(str) {
+    const seen = new Set();
+    let out = '';
+    for (const ch of String(str ?? '')) {
+      if (/\s/.test(ch)) continue;
+      if (!seen.has(ch)) {
+        seen.add(ch);
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function validateForgeSpec(params) {
+    const kind = ['uuidv4', 'uuidv7', 'ulid', 'nanoid', 'token'].includes(params?.kind) ? params.kind : 'uuidv4';
+
+    const countStr = normalizeDigits(params?.count);
+    if (!/^\d+$/.test(countStr)) return { ok: false, field: 'count', code: 'ERR_BAD_COUNT', max: MAX_BATCH };
+    const count = Number(countStr);
+    if (count < 1 || count > MAX_BATCH) return { ok: false, field: 'count', code: 'ERR_BAD_COUNT', max: MAX_BATCH };
+
+    const prefix = String(params?.prefix ?? '').trim();
+    if (prefix.length > MAX_PREFIX_LEN) {
+      return { ok: false, field: 'prefix', code: 'ERR_PREFIX_LEN', max: MAX_PREFIX_LEN };
+    }
+    if (prefix && !/^[\x21-\x7E]+$/.test(prefix)) {
+      return { ok: false, field: 'prefix', code: 'ERR_PREFIX_CHARS' };
+    }
+
+    let nanoLen = 21;
+    let alphabet = ALPHABETS.urlsafe;
+    if (kind === 'nanoid') {
+      const lenStr = normalizeDigits(params?.nanoLength);
+      if (!/^\d+$/.test(lenStr)) return { ok: false, field: 'nanoLength', code: 'ERR_NANO_LEN' };
+      nanoLen = Number(lenStr);
+      if (nanoLen < 4 || nanoLen > 64) return { ok: false, field: 'nanoLength', code: 'ERR_NANO_LEN' };
+
+      const presetKey = params?.alphabetPreset || 'urlsafe';
+      if (presetKey === 'custom') {
+        alphabet = deduplicateAlphabet(params?.customAlphabet);
+        if (alphabet.length < 2 || alphabet.length > 128) {
+          return { ok: false, field: 'customAlphabet', code: 'ERR_CUSTOM_ALPHABET' };
+        }
+      } else {
+        alphabet = ALPHABETS[presetKey] || ALPHABETS.urlsafe;
+      }
+    }
+
+    let tokenBytes = 32;
+    let tokenEncoding = 'hex';
+    if (kind === 'token') {
+      const bStr = normalizeDigits(params?.tokenBytes);
+      if (!/^\d+$/.test(bStr)) return { ok: false, field: 'tokenBytes', code: 'ERR_TOKEN_BYTES' };
+      tokenBytes = Number(bStr);
+      if (tokenBytes < 8 || tokenBytes > 64) return { ok: false, field: 'tokenBytes', code: 'ERR_TOKEN_BYTES' };
+      tokenEncoding = params?.tokenEncoding === 'base64url' ? 'base64url' : 'hex';
+    }
+
+    return {
+      ok: true,
+      spec: {
+        kind,
+        count,
+        prefix,
+        hyphens: params?.hyphens !== false,
+        uppercase: Boolean(params?.uppercase),
+        nanoLen,
+        alphabet,
+        tokenBytes,
+        tokenEncoding
+      }
+    };
+  }
+
+  function forgeBatch(spec, cryptoObj, baseNowMs) {
+    const stream = createByteStream(cryptoObj);
+    const startMs = typeof baseNowMs === 'number' ? baseNowMs : Date.now();
+    const nextV7 = createUuidV7Generator(stream);
+    const nextUlid = createUlidGenerator(stream);
+
+    const ids = [];
+    for (let i = 0; i < spec.count; i++) {
+      let core = '';
+      if (spec.kind === 'uuidv4') {
+        core = makeUuidV4(stream, spec.hyphens, spec.uppercase);
+      } else if (spec.kind === 'uuidv7') {
+        core = nextV7(startMs, spec.hyphens, spec.uppercase);
+      } else if (spec.kind === 'ulid') {
+        // ULID canonical is uppercase; if uppercase toggle is OFF when user prefers lowercase? Default ULID is uppercase; respect spec.uppercase if explicitly toggled or keep standard uppercase unless lowercase option
+        core = nextUlid(startMs, false);
+        if (!spec.uppercase && spec.ulidLowercase) core = core.toLowerCase();
+      } else if (spec.kind === 'nanoid') {
+        core = makeNanoId(stream, spec.nanoLen, spec.alphabet);
+      } else {
+        core = makeToken(stream, spec.tokenBytes, spec.tokenEncoding, spec.uppercase);
+      }
+      ids.push(spec.prefix + core);
+    }
+
+    let entropyBits = 122;
+    if (spec.kind === 'uuidv7') entropyBits = 74;
+    else if (spec.kind === 'ulid') entropyBits = 80;
+    else if (spec.kind === 'nanoid') entropyBits = Math.round(spec.nanoLen * Math.log2(spec.alphabet.length) * 10) / 10;
+    else if (spec.kind === 'token') entropyBits = spec.tokenBytes * 8;
+
+    return {
+      ok: true,
+      ids,
+      entropyBits
+    };
+  }
+
+  // Offline decoder for UUID v1..v8 (especially v7 timestamp) & ULID 26-char Crockford Base32
+  function inspectIdentifier(rawInput, activePrefix = '') {
+    let raw = String(rawInput ?? '').trim();
+    if (!raw) return { ok: false, code: 'EMPTY' };
+
+    // Strip RFC 9562 URN prefix and optional surrounding braces
+    raw = raw.replace(/^\{|\}$/g, '').replace(/^urn:uuid:/i, '');
+
+    let candidate = raw;
+    const cleanPref = String(activePrefix ?? '').trim();
+    if (cleanPref && candidate.startsWith(cleanPref) && candidate.length > cleanPref.length) {
+      candidate = candidate.slice(cleanPref.length);
+    } else {
+      const mUuid = /^(?:[\x21-\x7E]{1,24}?[_:\-.])([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/.exec(candidate);
+      const mHex = /^(?:[\x21-\x7E]{1,24}?[_:\-.])([0-9a-fA-F]{32})$/.exec(candidate);
+      const mUlid = /^(?:[\x21-\x7E]{1,24}?[_:\-.])([0-7][0-9A-Za-z]{25})$/.exec(candidate);
+      if (mUuid) candidate = mUuid[1];
+      else if (mHex) candidate = mHex[1];
+      else if (mUlid) candidate = mUlid[1];
+    }
+
+    // Check UUID (36 chars with hyphens or 32 hex chars)
+    const uuidHex = candidate.replace(/-/g, '');
+    const isHyphenUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(candidate);
+    const isCompactUuid = /^[0-9a-fA-F]{32}$/.test(candidate);
+
+    if (isHyphenUuid || isCompactUuid) {
+      const ver = parseInt(uuidHex[12], 16);
+      const varNibble = parseInt(uuidHex[16], 16);
+      const isRfcVariant = (varNibble & 0xc) === 0x8;
+      if (ver === 7 && isRfcVariant) {
+        const ms = parseInt(uuidHex.slice(0, 12), 16);
+        const dt = new Date(ms);
+        const validDate = Number.isFinite(dt.getTime()) && ms >= 0 && ms <= 8640000000000000;
+        return {
+          ok: true,
+          format: 'UUID v7 (RFC 9562)',
+          version: 7,
+          hasTimestamp: validDate,
+          epochMs: validDate ? ms : null,
+          isoUtc: validDate ? dt.toISOString() : null
+        };
+      }
+      return {
+        ok: true,
+        format: isRfcVariant ? `UUID v${ver}` : 'Hex / Non-RFC 128-bit',
+        version: isRfcVariant ? ver : null,
+        hasTimestamp: false,
+        epochMs: null,
+        isoUtc: null
+      };
+    }
+
+    // Check 26-char ULID (first char must be 0..7 so 48-bit timestamp <= 2^48 - 1)
+    if (candidate.length === 26 && /^[0-7][0-9A-Za-z]{25}$/.test(candidate)) {
+      let ms = 0;
+      let valid = true;
+      for (let i = 0; i < 10; i++) {
+        const v = CROCKFORD_DECODE.get(candidate[i]);
+        if (v === undefined) { valid = false; break; }
+        ms = ms * 32 + v;
+      }
+      for (let i = 10; i < 26 && valid; i++) {
+        if (!CROCKFORD_DECODE.has(candidate[i])) valid = false;
+      }
+      if (valid) {
+        const dt = new Date(ms);
+        const validDate = Number.isFinite(dt.getTime());
+        return {
+          ok: true,
+          format: 'ULID (Crockford Base32)',
+          version: null,
+          hasTimestamp: validDate,
+          epochMs: validDate ? ms : null,
+          isoUtc: validDate ? dt.toISOString() : null
+        };
+      }
+    }
+
+    return { ok: false, code: 'UNRECOGNIZED' };
+  }
+
+  function csvSafeCell(val) {
+    let s = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function formatBatchCsv(ids, kindLabel, headers = {}) {
+    const lines = [[headers.no || 'No', headers.format || 'Format', headers.id || 'Identifier'].map(csvSafeCell).join(',')];
+    for (let i = 0; i < (ids?.length || 0); i++) {
+      lines.push([String(i + 1), kindLabel, ids[i]].map(csvSafeCell).join(','));
+    }
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+
+  return {
+    MAX_BATCH,
+    MAX_PREFIX_LEN,
+    ALPHABETS,
+    normalizeDigits,
+    validateForgeSpec,
+    forgeBatch,
+    inspectIdentifier,
+    csvSafeCell,
+    formatBatchCsv
+  };
+});
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const langStorageKey = 'id-forge.language';
+  const prefsStorageKey = 'id-forge.prefs';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const languageSelect = el('language');
+  const helpDialog = el('helpDialog');
+  const toast = el('toast');
+
+  const idKindGroup = el('idKindGroup');
+  const kindBtns = ['kindUuid4Btn', 'kindUuid7Btn', 'kindUlidBtn', 'kindNanoBtn', 'kindTokenBtn'].map(el);
+  const batchSummary = el('batchSummary');
+  const entropyBadge = el('entropyBadge');
+  const idsBoard = el('idsBoard');
+  const manualCopyBox = el('manualCopyBox');
+  const manualCopyArea = el('manualCopyArea');
+  const validationMsg = el('validationMsg');
+
+  const forgeBtn = el('forgeBtn');
+  const copyAllBtn = el('copyAllBtn');
+  const exportCsvBtn = el('exportCsvBtn');
+
+  const settingsPanel = el('settingsPanel');
+  const countDec = el('countDec');
+  const countInc = el('countInc');
+  const countInput = el('countInput');
+  const prefixInput = el('prefixInput');
+
+  const uuidOptionsBox = el('uuidOptionsBox');
+  const hyphensToggle = el('hyphensToggle');
+  const uppercaseToggle = el('uppercaseToggle');
+
+  const nanoOptionsBox = el('nanoOptionsBox');
+  const nanoLenInput = el('nanoLenInput');
+  const alphabetSelect = el('alphabetSelect');
+  const customAlphabetField = el('customAlphabetField');
+  const customAlphabetInput = el('customAlphabetInput');
+
+  const tokenOptionsBox = el('tokenOptionsBox');
+  const tokenBytesInput = el('tokenBytesInput');
+  const tokenEncodingSelect = el('tokenEncodingSelect');
+
+  const inspectFirstBtn = el('inspectFirstBtn');
+  const inspectInput = el('inspectInput');
+  const inspectResultBox = el('inspectResultBox');
+
+  let toastTimer = 0;
+  function showToast(message, durationMs = 1800) {
+    if (!toast) return;
+    clearTimeout(toastTimer);
+    toast.textContent = String(message ?? '');
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      if (typeof toast.hidePopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      }
+    }, durationMs);
+  }
+
+  let choice = '';
+  try { choice = matchLanguage(new URLSearchParams(location.search).get('lang')) || ''; } catch {}
+  if (!choice) {
+    try { choice = matchLanguage(localStorage.getItem(langStorageKey)) || ''; } catch {}
+  }
+
+  function currentLang() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function T() {
+    return messages[currentLang()] || messages.en;
+  }
+
+  function fmt(template, vars = {}) {
+    return String(template || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
+  }
+
+  el('version').textContent = typeof RELEASE === 'string' ? RELEASE : 'v001';
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+
+  let currentKind = 'uuidv7'; // Open directly on RFC 9562 UUID v7 so inspector & sortable timestamp shine immediately!
+  let currentSpec = null;
+  let currentBatch = null;
+  let isValidState = true;
+  let hasUserInteracted = false;
+
+  globalThis.webAppCanReload = () => !hasUserInteracted;
+
+  function setKindUI(nextKind) {
+    currentKind = ['uuidv4', 'uuidv7', 'ulid', 'nanoid', 'token'].includes(nextKind) ? nextKind : 'uuidv7';
+    for (const btn of kindBtns) {
+      btn.setAttribute('aria-checked', btn.dataset.kind === currentKind ? 'true' : 'false');
+    }
+    const isUuid = currentKind === 'uuidv4' || currentKind === 'uuidv7';
+    uuidOptionsBox.hidden = !isUuid;
+    nanoOptionsBox.hidden = currentKind !== 'nanoid';
+    customAlphabetField.hidden = currentKind !== 'nanoid' || alphabetSelect.value !== 'custom';
+    tokenOptionsBox.hidden = currentKind !== 'token';
+  }
+
+  function syncStepperButtons() {
+    const norm = IdCore.normalizeDigits(countInput.value);
+    const val = /^\d+$/.test(norm) ? Number(norm) : NaN;
+    countDec.disabled = Number.isInteger(val) && val <= 1;
+    countInc.disabled = Number.isInteger(val) && val >= IdCore.MAX_BATCH;
+  }
+
+  function loadSafePrefs() {
+    try {
+      const raw = localStorage.getItem(prefsStorageKey);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          if (['uuidv4', 'uuidv7', 'ulid', 'nanoid', 'token'].includes(p.kind)) currentKind = p.kind;
+          if (typeof p.count === 'number' && p.count >= 1 && p.count <= IdCore.MAX_BATCH) countInput.value = String(p.count);
+          if (typeof p.hyphens === 'boolean') hyphensToggle.checked = p.hyphens;
+          if (typeof p.uppercase === 'boolean') uppercaseToggle.checked = p.uppercase;
+          if (typeof p.nanoLen === 'number' && p.nanoLen >= 4 && p.nanoLen <= 64) nanoLenInput.value = String(p.nanoLen);
+          if (typeof p.tokenBytes === 'number' && p.tokenBytes >= 8 && p.tokenBytes <= 64) tokenBytesInput.value = String(p.tokenBytes);
+          if (p.tokenEncoding === 'hex' || p.tokenEncoding === 'base64url') tokenEncodingSelect.value = p.tokenEncoding;
+        }
+      }
+    } catch {}
+    setKindUI(currentKind);
+  }
+
+  function saveSafePrefs() {
+    if (!currentSpec) return;
+    try {
+      localStorage.setItem(prefsStorageKey, JSON.stringify({
+        schemaVersion: 1,
+        kind: currentSpec.kind,
+        count: currentSpec.count,
+        hyphens: hyphensToggle.checked,
+        uppercase: uppercaseToggle.checked,
+        nanoLen: currentSpec.nanoLen,
+        tokenBytes: currentSpec.tokenBytes,
+        tokenEncoding: currentSpec.tokenEncoding
+      }));
+    } catch {}
+  }
+
+  function kindDisplayName(kind, t) {
+    switch (kind) {
+      case 'uuidv4': return 'UUID v4';
+      case 'uuidv7': return 'UUID v7';
+      case 'ulid': return 'ULID';
+      case 'nanoid': return 'NanoID';
+      case 'token': return t.kindToken || 'Token';
+      default: return kind;
+    }
+  }
+
+  function describeValidationError(res) {
+    const t = T();
+    switch (res.code) {
+      case 'ERR_BAD_COUNT':
+        return fmt(t.errBadCount, { max: res.max });
+      case 'ERR_PREFIX_LEN':
+        return fmt(t.errPrefixLen, { max: res.max });
+      case 'ERR_PREFIX_CHARS':
+        return t.errPrefixChars;
+      case 'ERR_NANO_LEN':
+        return t.errNanoLen;
+      case 'ERR_CUSTOM_ALPHABET':
+        return t.errCustomAlphabet;
+      case 'ERR_TOKEN_BYTES':
+      default:
+        return t.errTokenBytes;
+    }
+  }
+
+  function createCopyIconSvg() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('aria-hidden', 'true');
+    const r = document.createElementNS(SVG_NS, 'rect');
+    r.setAttribute('x', '7');
+    r.setAttribute('y', '7');
+    r.setAttribute('width', '9.5');
+    r.setAttribute('height', '10');
+    r.setAttribute('rx', '2');
+    r.setAttribute('fill', 'none');
+    r.setAttribute('stroke', 'currentColor');
+    r.setAttribute('stroke-width', '1.6');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', 'M4.5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v.5');
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('stroke-width', '1.6');
+    svg.append(r, p);
+    return svg;
+  }
+
+  function renderInspector() {
+    const t = T();
+    inspectResultBox.replaceChildren();
+    const raw = inspectInput.value.trim();
+    if (!raw) {
+      inspectResultBox.textContent = t.inspectEmptyHint;
+      return;
+    }
+    const activePref = currentSpec ? currentSpec.prefix : prefixInput.value.trim();
+    const info = IdCore.inspectIdentifier(raw, activePref);
+    if (!info.ok) {
+      inspectResultBox.textContent = t.inspectUnrecognized;
+      return;
+    }
+    const fmtLine = document.createElement('div');
+    const fmtStrong = document.createElement('strong');
+    fmtStrong.dir = 'ltr';
+    fmtStrong.textContent = info.format;
+    fmtLine.append(document.createTextNode(`${t.inspectFormatLabel}: `), fmtStrong);
+    inspectResultBox.append(fmtLine);
+
+    const tsLine = document.createElement('div');
+    if (info.hasTimestamp) {
+      const isoSpan = document.createElement('span');
+      isoSpan.dir = 'ltr';
+      isoSpan.textContent = `${info.isoUtc} (${info.epochMs} ms)`;
+      tsLine.append(document.createTextNode(`${t.inspectTimestampLabel}: `), isoSpan);
+    } else {
+      tsLine.textContent = t.inspectNoTimestamp;
+    }
+    inspectResultBox.append(tsLine);
+  }
+
+  function renderBatch() {
+    const t = T();
+    idsBoard.replaceChildren();
+
+    if (!isValidState || !currentBatch || !currentSpec) {
+      idsBoard.className = 'ids-board is-empty';
+      const li = document.createElement('li');
+      li.className = 'board-empty';
+      li.textContent = '—';
+      idsBoard.append(li);
+      batchSummary.textContent = '—';
+      entropyBadge.textContent = '—';
+      forgeBtn.disabled = true;
+      copyAllBtn.disabled = true;
+      exportCsvBtn.disabled = true;
+      inspectFirstBtn.disabled = true;
+      return;
+    }
+
+    idsBoard.className = 'ids-board';
+    forgeBtn.disabled = false;
+    copyAllBtn.disabled = false;
+    exportCsvBtn.disabled = false;
+    inspectFirstBtn.disabled = false;
+
+    const kName = kindDisplayName(currentSpec.kind, t);
+    batchSummary.textContent = fmt(t.summaryForged, { n: currentBatch.ids.length, format: kName });
+    entropyBadge.textContent = fmt(t.entropyPill, { bits: currentBatch.entropyBits });
+
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < currentBatch.ids.length; i++) {
+      const idStr = currentBatch.ids[i];
+      const li = document.createElement('li');
+      li.className = 'id-row';
+
+      const code = document.createElement('code');
+      code.className = 'id-code';
+      code.dir = 'ltr';
+      code.textContent = idStr;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-one-btn';
+      btn.setAttribute('aria-label', `${t.copySingleAria} #${i + 1}`);
+      btn.append(createCopyIconSvg());
+      btn.onclick = () => copyTextHonest(idStr, t.copiedOneToast);
+
+      li.append(code, btn);
+      frag.append(li);
+    }
+    idsBoard.append(frag);
+  }
+
+  function clearInvalidAttrs() {
+    for (const inp of [countInput, prefixInput, nanoLenInput, customAlphabetInput, tokenBytesInput]) {
+      inp.removeAttribute('aria-invalid');
+    }
+  }
+
+  function markInvalidField(field) {
+    const map = {
+      count: countInput,
+      prefix: prefixInput,
+      nanoLength: nanoLenInput,
+      customAlphabet: customAlphabetInput,
+      tokenBytes: tokenBytesInput
+    };
+    if (map[field]) map[field].setAttribute('aria-invalid', 'true');
+  }
+
+  function syncTokenEncodingOptionLabels() {
+    const norm = IdCore.normalizeDigits(tokenBytesInput.value);
+    const bytes = /^\d+$/.test(norm) ? Math.min(64, Math.max(8, Number(norm))) : 32;
+    const hexChars = bytes * 2;
+    const b64Chars = Math.ceil((bytes * 4) / 3);
+    if (tokenEncodingSelect.options[0]) tokenEncodingSelect.options[0].textContent = `Hex (${hexChars})`;
+    if (tokenEncodingSelect.options[1]) tokenEncodingSelect.options[1].textContent = `Base64url (${b64Chars})`;
+  }
+
+  function runForge(recordInteraction = true) {
+    manualCopyBox.hidden = true;
+    customAlphabetField.hidden = currentKind !== 'nanoid' || alphabetSelect.value !== 'custom';
+    syncStepperButtons();
+    syncTokenEncodingOptionLabels();
+    clearInvalidAttrs();
+
+    const isUuid = currentKind === 'uuidv4' || currentKind === 'uuidv7';
+    const v = IdCore.validateForgeSpec({
+      kind: currentKind,
+      count: countInput.value,
+      prefix: prefixInput.value,
+      hyphens: hyphensToggle.checked,
+      uppercase: isUuid ? uppercaseToggle.checked : false,
+      nanoLength: nanoLenInput.value,
+      alphabetPreset: alphabetSelect.value,
+      customAlphabet: customAlphabetInput.value,
+      tokenBytes: tokenBytesInput.value,
+      tokenEncoding: tokenEncodingSelect.value
+    });
+
+    if (!v.ok) {
+      isValidState = false;
+      currentSpec = null;
+      currentBatch = null;
+      markInvalidField(v.field);
+      validationMsg.textContent = describeValidationError(v);
+      validationMsg.hidden = false;
+      renderBatch();
+      return;
+    }
+
+    if (recordInteraction) hasUserInteracted = true;
+
+    let res;
+    try {
+      res = IdCore.forgeBatch(v.spec, globalThis.crypto);
+    } catch (err) {
+      if (err && err.code === 'ERR_NO_WEB_CRYPTO') {
+        isValidState = false;
+        currentSpec = null;
+        currentBatch = null;
+        validationMsg.textContent = T().errNoCrypto;
+        validationMsg.hidden = false;
+        renderBatch();
+      }
+      return;
+    }
+
+    isValidState = true;
+    currentSpec = v.spec;
+    currentBatch = res;
+    validationMsg.hidden = true;
+    validationMsg.textContent = '';
+    saveSafePrefs();
+
+    // Auto-populate inspector if empty or previously auto-filled on UUIDv7 / ULID
+    if (!hasUserInteracted || (!inspectInput.dataset.userEdited && (currentKind === 'uuidv7' || currentKind === 'ulid'))) {
+      inspectInput.value = res.ids[0] || '';
+      renderInspector();
+    }
+
+    renderBatch();
+  }
+
+  // R151 / R189 / R259: Three-tier honest copy
+  let activeCopySeq = 0;
+  async function copyTextHonest(textToCopy, successMsg) {
+    const t = T();
+    const str = String(textToCopy ?? '');
+    if (!str) return false;
+    const mySeq = ++activeCopySeq;
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        if (mySeq !== activeCopySeq) return false;
+        manualCopyBox.hidden = true;
+        showToast(successMsg || t.copiedToast);
+        return true;
+      } catch {
+        if (mySeq !== activeCopySeq) return false;
+      }
+    }
+
+    const prevFocus = document.activeElement;
+    let execOk = false;
+    try {
+      const area = document.createElement('textarea');
+      area.value = str;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '0';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      execOk = document.execCommand('copy') === true;
+      area.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus(); } catch {}
+      }
+    } catch {
+      execOk = false;
+    }
+
+    if (mySeq !== activeCopySeq) return false;
+    if (execOk) {
+      manualCopyBox.hidden = true;
+      showToast(successMsg || t.copiedToast);
+      return true;
+    }
+
+    manualCopyArea.value = str;
+    manualCopyBox.hidden = false;
+    try {
+      manualCopyArea.focus();
+      manualCopyArea.select();
+    } catch {}
+    showToast(t.copyFailedToast, 2600);
+    return false;
+  }
+
+  function translate() {
+    const code = currentLang();
+    const t = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appName;
+
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.setAttribute('content', t.shortName || t.appName);
+
+    const manifestLink = el('manifestLink');
+    if (manifestLink && location.protocol !== 'file:') {
+      manifestLink.setAttribute('href', code === 'en' ? './manifest.webmanifest' : `./manifest-${code}.webmanifest`);
+    }
+
+    languageSelect.options[0].textContent = t.auto;
+    languageSelect.value = choice || 'auto';
+
+    el('language').setAttribute('aria-label', t.language);
+    el('help').setAttribute('aria-label', t.help);
+    el('close').setAttribute('aria-label', t.close);
+    el('share').setAttribute('aria-label', t.share);
+    countDec.setAttribute('aria-label', t.decCountAria);
+    countInc.setAttribute('aria-label', t.incCountAria);
+    if (settingsPanel && t.settingsAria) settingsPanel.setAttribute('aria-label', t.settingsAria);
+    if (idKindGroup && t.formatGroupAria) idKindGroup.setAttribute('aria-label', t.formatGroupAria);
+    inspectInput.setAttribute('placeholder', t.inspectPlaceholder || '01941f29-...');
+    inspectInput.setAttribute('aria-label', t.inspectorTitle);
+
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (t[key]) node.textContent = t[key];
+    }
+
+    if (!currentBatch && isValidState) {
+      runForge(false);
+    } else if (!isValidState) {
+      const v = IdCore.validateForgeSpec({
+        kind: currentKind,
+        count: countInput.value,
+        prefix: prefixInput.value,
+        hyphens: hyphensToggle.checked,
+        uppercase: uppercaseToggle.checked,
+        nanoLength: nanoLenInput.value,
+        alphabetPreset: alphabetSelect.value,
+        customAlphabet: customAlphabetInput.value,
+        tokenBytes: tokenBytesInput.value,
+        tokenEncoding: tokenEncodingSelect.value
+      });
+      if (!v.ok) validationMsg.textContent = describeValidationError(v);
+      renderInspector();
+    } else {
+      renderBatch();
+      renderInspector();
+    }
+
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+    const fb = el('feedback');
+    if (fb && location.protocol !== 'file:') {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'id-forge', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+  }
+
+  languageSelect.onchange = () => {
+    choice = matchLanguage(languageSelect.value) || '';
+    try {
+      if (choice) localStorage.setItem(langStorageKey, choice);
+      else localStorage.removeItem(langStorageKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+
+  window.addEventListener('languagechange', () => {
+    if (!choice) translate();
+  });
+
+  el('help').onclick = () => helpDialog.showModal();
+
+  // R053 / R242: Pure developer utility — share button tucked cleanly inside Help dialog, sharing clean URL only (NEVER leaking generated tokens/secrets!)
+  el('share').onclick = async () => {
+    const t = T();
     const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-    const title = document.title;
-    const summary = url ? `${title} — ${url}` : title;
+    const text = t.appName;
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share(url ? { title, text: title, url } : { title, text: title });
+        await navigator.share(url ? { title: t.appName, text, url } : { title: t.appName, text });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
       }
     }
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(summary);
-        showToast(t.shareCopied);
-        return;
-      } catch {}
-    }
-    try {
-      const area = document.createElement('textarea');
-      area.value = summary;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      showToast(ok ? t.shareCopied : t.shareFailed);
-    } catch {
-      showToast(t.shareFailed);
-    }
+    await copyTextHonest(url ? `${text}\n${url}` : text, t.shareCopied);
   };
-}
-translate();
 
-// Replace this demo with the actual tool.
-let count = 0;
-globalThis.webAppCanReload = () => count === 0;
-const show = n => { count = n; el('value').textContent = String(n); };
-el('add').onclick = () => show(count + 1);
-el('subtract').onclick = () => show(count - 1);
-el('reset').onclick = () => show(0);
+  for (const btn of kindBtns) {
+    btn.onclick = () => {
+      if (btn.dataset.kind === currentKind) return;
+      setKindUI(btn.dataset.kind);
+      runForge(true);
+    };
+  }
+
+  forgeBtn.onclick = () => runForge(true);
+
+  copyAllBtn.onclick = () => {
+    if (!isValidState || !currentBatch) return;
+    copyTextHonest(currentBatch.ids.join('\n'));
+  };
+
+  exportCsvBtn.onclick = () => {
+    if (!isValidState || !currentBatch || !currentSpec) return;
+    const t = T();
+    const csv = IdCore.formatBatchCsv(currentBatch.ids, kindDisplayName(currentSpec.kind, t), {
+      no: t.csvNo,
+      format: t.csvFormat,
+      id: t.csvIdentifier
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ids-${currentSpec.kind}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast(t.exportedCsvToast);
+  };
+
+  function adjustCount(delta) {
+    const norm = IdCore.normalizeDigits(countInput.value);
+    const cur = /^\d+$/.test(norm) ? Number(norm) : 5;
+    countInput.value = String(Math.min(IdCore.MAX_BATCH, Math.max(1, cur + delta)));
+    runForge(true);
+  }
+
+  countDec.onclick = () => adjustCount(-1);
+  countInc.onclick = () => adjustCount(1);
+
+  for (const inp of [countInput, prefixInput, nanoLenInput, customAlphabetInput, tokenBytesInput]) {
+    inp.addEventListener('input', () => runForge(true));
+  }
+
+  hyphensToggle.onchange = () => runForge(true);
+  uppercaseToggle.onchange = () => runForge(true);
+  alphabetSelect.onchange = () => runForge(true);
+  tokenEncodingSelect.onchange = () => runForge(true);
+
+  inspectFirstBtn.onclick = () => {
+    if (!isValidState || !currentBatch || !currentBatch.ids.length) return;
+    inspectInput.value = currentBatch.ids[0];
+    delete inspectInput.dataset.userEdited;
+    renderInspector();
+  };
+
+  inspectInput.addEventListener('input', () => {
+    hasUserInteracted = true;
+    inspectInput.dataset.userEdited = '1';
+    renderInspector();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.repeat) return;
+    if (helpDialog.open) return;
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'SUMMARY', 'A'].includes(tag)) return;
+    if (!forgeBtn.disabled) {
+      e.preventDefault();
+      runForge(true);
+    }
+  });
+
+  loadSafePrefs();
+  translate();
+})();
 </script>
 </body>
 </html>

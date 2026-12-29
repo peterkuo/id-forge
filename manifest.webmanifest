@@ -1,12 +1,14 @@
 {
-  "name": "id-forge",
-  "short_name": "id-forge",
+  "name": "ID Forge",
+  "short_name": "ID Forge",
   "lang": "en",
+  "dir": "ltr",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#f3f1ea",
+  "theme_color": "#f3f1ea",
   "icons": [
     {
       "src": "./icons/app-192.png",

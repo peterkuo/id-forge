@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "draft",
+  "status": "confirmed",
   "device": "general",
   "checkedVersion": "v001",
   "sources": [
@@ -9,17 +9,27 @@
       "kind": "approved",
       "source": "webapp-kit/design.md",
       "section": "適用範圍與裝置優先順序",
-      "scope": "一般全裝置工具的共同起點",
-      "reason": "依實際用途確認輸入與支援範圍",
+      "scope": "全裝置通用工具（手機、平板、桌機瀏覽器與離線單檔）",
+      "reason": "支援開發者桌機與行動裝置離線批次產出識別碼並反查時間戳",
       "version": "R219 r3"
+    },
+    {
+      "id": "id-forge-spec",
+      "kind": "approved",
+      "source": "docs/KNOWLEDGE.md",
+      "section": "真人定案摘要與代號",
+      "scope": "UUID v4、單調排序 UUID v7（RFC 9562）、ULID、NanoID、Hex/Base64url Token 批次鍛造與離線時間戳解析器",
+      "reason": "依雙人會診定案補齊專業開發者密碼學識別碼工具，零金鑰外傳與零本機儲存殘留",
+      "version": "v001"
     }
   ],
   "tasks": [
     {
-      "id": "main",
-      "name": "完成一次主要操作",
+      "id": "forge-cryptographic-identifiers",
+      "name": "批次產生 UUID v4、單調排序 UUID v7、ULID、NanoID 與 API Token，支援自訂前綴、單筆複製與全批匯出",
       "sources": [
-        "devices"
+        "devices",
+        "id-forge-spec"
       ],
       "environments": [
         {
@@ -36,10 +46,10 @@
             "sample": [390, 844],
             "max": [1024, 1366]
           },
-          "dpr": [1],
-          "minimum": "可觸控並讀到結果",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "行動直向操作"
+          "dpr": [1, 3],
+          "minimum": "首屏可見 5 大格式切換、隨機識別碼清單（附單筆複製鈕）、位元熵標章與重新產生主按鈕",
+          "fallback": "長 Token 自動換行零水平溢位，無效參數立即清空舊金鑰防誤複製",
+          "reason": "行動端臨時產生與複製測試 ID 或密鑰"
         },
         {
           "id": "landscape",
@@ -56,9 +66,9 @@
             "max": [1366, 1024]
           },
           "dpr": [1],
-          "minimum": "可觸控並讀到結果",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "旋轉後仍可完成操作"
+          "minimum": "橫向緊湊雙欄首屏同時呈現識別碼清單與產生主按鈕且不裁切",
+          "fallback": "維持右側批次參數與時間戳解析器可捲動觸達",
+          "reason": "平板橫向開發輔助"
         },
         {
           "id": "desktop",
@@ -76,9 +86,58 @@
             "max": [1920, 1080]
           },
           "dpr": [1],
-          "minimum": "可用滑鼠或鍵盤操作",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "桌面與分割視窗"
+          "minimum": "左右雙欄一屏同時設定格式參數、產生最多 500 筆識別碼並支援空白鍵刷新與 CSV 匯出",
+          "fallback": "窄視窗自動切換單欄零水平溢位",
+          "reason": "資料庫測試種子與後端開發日常高頻工具"
+        }
+      ]
+    },
+    {
+      "id": "inspect-uuidv7-ulid-timestamps",
+      "name": "貼上任意 UUID 或 ULID 離線解析版本與內嵌 UTC 毫秒時間戳",
+      "sources": [
+        "devices",
+        "id-forge-spec"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [360, 740],
+            "sample": [390, 844],
+            "max": [1024, 1366]
+          },
+          "dpr": [1, 3],
+          "minimum": "支援一鍵帶入首筆或貼上外部識別碼，即時顯示格式版本與精確 UTC 時間",
+          "fallback": "非時間戳型 UUID（如 v4）明確告知無內嵌時間戳",
+          "reason": "行動端除錯日誌內之 UUID v7 / ULID 建立時間"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": [
+            "mouse",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "any",
+          "css": {
+            "min": [640, 480],
+            "sample": [1280, 800],
+            "max": [1920, 1080]
+          },
+          "dpr": [1],
+          "minimum": "完整離線解析含前綴（如 usr_）之 UUID v7 與 Crockford Base32 ULID 時間戳，零網路外傳",
+          "fallback": "離線單檔 HTML 完整具備 5 種格式鍛造與時間戳反查能力",
+          "reason": "正式環境 Log 敏感 ID 本機離線反查"
         }
       ]
     }
